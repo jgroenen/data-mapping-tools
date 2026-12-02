@@ -1,0 +1,1824 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mapping Tools</title>
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --surface: #ffffff;
+    --surface-2: #f0f2f5;
+    --border: #dde1e7;
+    --text: #1d232b;
+    --muted: #6b7480;
+    --accent: #2f6fde;
+    --accent-soft: #e5eefc;
+    --danger: #c8372d;
+    --warn: #b7791f;
+    --ok: #2f8a4c;
+    --line: #8a94a3;
+    --radius: 8px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14171c;
+      --surface: #1c2027;
+      --surface-2: #242932;
+      --border: #333a45;
+      --text: #e6e9ee;
+      --muted: #8f98a5;
+      --accent: #6a9cf5;
+      --accent-soft: #23314a;
+      --danger: #ef6b61;
+      --warn: #e0a743;
+      --ok: #5cc27e;
+      --line: #6f7987;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font: 14px/1.45 var(--font); color: var(--text); background: var(--bg);
+    display: flex; flex-direction: column;
+  }
+  header {
+    display: flex; align-items: center; gap: 24px; padding: 0 20px; height: 52px;
+    background: var(--surface); border-bottom: 1px solid var(--border); flex: none;
+  }
+  header h1 { font-size: 15px; margin: 0; font-weight: 650; letter-spacing: .2px; }
+  nav { display: flex; gap: 4px; }
+  nav button { border: none; background: none; padding: 8px 12px; border-radius: 6px; color: var(--muted); font-weight: 500; }
+  nav button:hover { background: var(--surface-2); color: var(--text); }
+  nav button.active { background: var(--accent-soft); color: var(--accent); }
+  header .status { margin-left: auto; color: var(--muted); font-size: 12px; }
+  main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button {
+    cursor: pointer; border: 1px solid var(--border); background: var(--surface);
+    padding: 6px 12px; border-radius: 6px; white-space: nowrap;
+  }
+  button:hover { background: var(--surface-2); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { filter: brightness(1.08); }
+  button.danger { color: var(--danger); }
+  button.ghost { border-color: transparent; background: none; color: var(--accent); padding-left: 4px; }
+  button.icon { border: none; background: none; color: var(--muted); padding: 2px 6px; }
+  button.icon:hover { color: var(--danger); }
+  input[type=text], input[type=search], input:not([type]), select, textarea {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; width: 100%;
+  }
+  input:disabled { opacity: .45; }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  textarea { resize: vertical; min-height: 60px; }
+  label { display: block; margin: 10px 0; color: var(--muted); font-size: 12px; }
+  label > input, label > textarea, label > select { margin-top: 4px; color: var(--text); font-size: 14px; }
+  .muted { color: var(--muted); }
+  .small { font-size: 12px; }
+  .mono { font-family: var(--mono); font-size: 12.5px; }
+  .warn { color: var(--warn); font-size: 12px; }
+  .ok { color: var(--ok); }
+  .bad { color: var(--danger); }
+  h2 { font-size: 18px; margin: 0 0 12px; }
+  h3 { font-size: 14px; margin: 20px 0 8px; }
+
+  /* Split layout */
+  .split { flex: 1; min-height: 0; display: grid; grid-template-columns: 280px 1fr; }
+  .sidebar { border-right: 1px solid var(--border); background: var(--surface); padding: 16px; overflow: auto; display: flex; flex-direction: column; gap: 10px; }
+  .content { overflow: auto; padding: 24px 32px; }
+  .list { list-style: none; margin: 0; padding: 0; }
+  .list li { padding: 8px 10px; border-radius: 6px; cursor: pointer; }
+  .list li:hover { background: var(--surface-2); }
+  .list li.sel { background: var(--accent-soft); }
+  .list li small { display: block; color: var(--muted); font-size: 12px; }
+
+  .empty { max-width: 540px; margin: 60px auto; text-align: center; color: var(--muted); }
+  .empty p { margin-bottom: 20px; }
+
+  /* Model editor */
+  .row { display: flex; gap: 8px; align-items: center; }
+  .title-input { font-size: 20px !important; font-weight: 600; border-color: transparent !important; padding-left: 0 !important; background: none !important; }
+  .src-row { display: grid; grid-template-columns: 1fr 1.3fr 24px auto; gap: 6px; align-items: center; margin-bottom: 4px; }
+  .src-row a { color: var(--accent); text-decoration: none; text-align: center; }
+  .src-row .src-note { grid-column: 1 / -1; margin: -2px 0 4px; }
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-top: 16px; }
+  .tabs button { border: none; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted); padding: 8px 12px; }
+  .tabs button.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); margin: 16px 0; }
+  .card-head { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--border); }
+  .card-head input { font-weight: 600; border-color: transparent; background: none; max-width: 320px; }
+  .card-head input:hover { border-color: var(--border); }
+  .card-foot { padding: 6px 8px; }
+  table { border-collapse: collapse; width: 100%; }
+  th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; padding: 6px 8px; }
+  td { padding: 3px 4px; vertical-align: middle; }
+  table.attrs input, table.attrs select { border-color: transparent; background: none; }
+  table.attrs tr:hover input, table.attrs tr:hover select { border-color: var(--border); }
+  table.attrs td:nth-child(1) { width: 26%; }
+  table.attrs td:nth-child(2) { width: 120px; }
+  table.attrs td:nth-child(3) { width: 70px; text-align: center; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: 99px;
+    background: var(--surface-2); font-size: 12px; white-space: nowrap; margin: 1px 2px; cursor: pointer;
+  }
+  .chip button.icon { padding: 0 0 0 2px; font-size: 11px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
+
+  /* Mapping view */
+  .map-toolbar { display: flex; align-items: center; gap: 12px; padding: 10px 20px; border-bottom: 1px solid var(--border); background: var(--surface); flex: none; flex-wrap: wrap; }
+  .map-toolbar select { width: 220px; }
+  .map-toolbar .hint { margin-left: auto; color: var(--muted); font-size: 12px; }
+  .map-wrap { flex: 1; min-height: 0; position: relative; display: grid; grid-template-columns: 1fr 260px 1fr; }
+  .map-panel { overflow: auto; padding: 12px 16px; }
+  .map-gutter { overflow: auto; padding: 0 26px 12px; border-left: 1px solid var(--border); border-right: 1px solid var(--border); }
+  .gutter-head { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 12px 0 8px; }
+  .gutter-head .panel-title { text-align: center; }
+  .gutter-head label { margin: 6px 0 0; display: flex; gap: 6px; align-items: center; justify-content: center; }
+  .legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 10px; margin-top: 6px; font-size: 11px; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 4px; }
+  .map-gutter .hint { font-size: 12px; color: var(--muted); text-align: center; margin-top: 8px; }
+  .cnode {
+    position: relative; z-index: 1; display: flex; align-items: center; gap: 8px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 99px;
+    padding: 5px 12px; margin-bottom: 8px; cursor: pointer; user-select: none;
+  }
+  .cnode:hover { background: var(--surface-2); }
+  .cnode.half { border-style: dashed; }
+  .cnode.focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .cnode.droppable { background: var(--accent-soft); }
+  .cnode .term { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cnode .fw-tag { display: block; font-size: 10.5px; color: var(--muted); line-height: 1.1; }
+  .cnode small { margin-left: auto; color: var(--muted); font-size: 11px; font-family: var(--mono); white-space: nowrap; }
+  .map-gutter.droppable { background: var(--accent-soft); }
+  .map-svg { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+  .map-svg path.line { fill: none; stroke-width: 2; }
+  .map-svg path.line.rule { stroke-dasharray: 7 3; }
+  .map-svg path.line.issue { stroke-dasharray: 2 3; }
+  .map-svg path.line.off { opacity: .35; }
+  .map-svg path.line.hl { stroke-width: 3.5; }
+  .map-svg path.line.sel { stroke-width: 4.5; }
+  .map-svg path.hit { fill: none; stroke: transparent; stroke-width: 14; pointer-events: stroke; cursor: pointer; }
+  .map-svg path.temp { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 6 4; }
+  .map-svg text { font: 600 10px var(--mono); fill: var(--muted); paint-order: stroke; stroke: var(--bg); stroke-width: 4px; }
+  .map-svg text.issue { fill: var(--warn); }
+  .ent { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 12px; }
+  .ent-h { padding: 6px 12px; font-weight: 600; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; }
+  .attr {
+    display: flex; align-items: center; gap: 8px; padding: 5px 12px; cursor: grab; user-select: none;
+    border-bottom: 1px solid var(--surface-2); position: relative;
+  }
+  .attr:last-child { border-bottom: none; }
+  .attr:hover { background: var(--surface-2); }
+  .attr.pending { background: var(--accent-soft); outline: 2px solid var(--accent); outline-offset: -2px; }
+  .attr.bound .name { font-weight: 600; }
+  .attr .type { color: var(--muted); font-size: 12px; font-family: var(--mono); margin-left: auto; }
+  .attr .fx { color: var(--accent); font: 600 11px var(--mono); }
+  .attr .fx.issue { color: var(--warn); }
+  .side-R .attr { flex-direction: row-reverse; }
+  .side-R .attr .type { margin-left: 0; margin-right: auto; }
+  .side-R .ent-h { flex-direction: row-reverse; }
+  .panel-title { font-size: 12px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); margin: 0 0 10px; }
+  .side-R .panel-title { text-align: right; }
+
+  /* Detailpaneel onder de mapping */
+  .detail { flex: none; border-top: 1px solid var(--border); background: var(--surface); padding: 12px 20px; max-height: 48vh; overflow: auto; }
+  .detail .g-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+  .detail .g-head .spacer { flex: 1; }
+  .detail .g-cols { display: grid; grid-template-columns: 1fr 1fr minmax(240px, .8fr); gap: 28px; }
+  /* Regelpaneel als overlay over de kolom van de betreffende applicatie */
+  .side-overlay {
+    position: absolute; top: 0; bottom: 0; z-index: 5; width: calc((100% - 260px) / 2);
+    max-height: none; border-top: none; padding: 14px 18px; box-shadow: 0 0 24px rgb(0 0 0 / .14);
+  }
+  .side-overlay.L { left: 0; border-right: 1px solid var(--border); }
+  .side-overlay.R { right: 0; border-left: 1px solid var(--border); }
+  .side-overlay .g-head { position: sticky; top: -14px; background: var(--surface); padding: 4px 0 8px; margin: -4px 0 4px; z-index: 1; }
+  .side-overlay .g-lines { margin-bottom: 10px; line-height: 1.9; }
+  .side-overlay .g-cols { grid-template-columns: 1fr; gap: 18px; }
+  .side-overlay .g-cols > div { border-top: 1px solid var(--border); padding-top: 10px; }
+  .detail .io-title { font-size: 12px; font-weight: 600; margin: 0 0 6px; }
+  .rule-row { display: grid; grid-template-columns: minmax(80px, max-content) 110px 1fr; gap: 6px; align-items: center; margin-top: 8px; }
+  .rule-row .lhs { font-family: var(--mono); font-size: 12.5px; white-space: nowrap; }
+  .rule-row select, .rule-row input { padding: 4px 6px; }
+  .rule-sub { margin: 2px 0 0; font-size: 11.5px; color: var(--muted); }
+  .rule-sub select { width: auto; padding: 1px 4px; font-size: 11.5px; }
+  .test-row { display: grid; grid-template-columns: minmax(80px, max-content) 1fr auto; gap: 6px; align-items: center; margin-bottom: 4px; font-size: 12.5px; }
+  .test-row .v { font-family: var(--mono); background: var(--surface-2); border-radius: 4px; padding: 3px 6px; min-height: 24px; }
+
+  /* Concepts */
+  .matrix th, .matrix td { border-bottom: 1px solid var(--border); padding: 6px 10px; text-align: left; vertical-align: top; }
+  .matrix td.c { font-family: var(--mono); font-size: 12px; }
+  .matrix tr.click:hover td { background: var(--surface-2); cursor: pointer; }
+
+  pre.json {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 12px; overflow: auto; max-height: 50vh; font: 12px/1.5 var(--mono);
+  }
+  .section { max-width: 980px; margin-bottom: 36px; }
+
+  dialog { border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); padding: 20px 22px; width: min(600px, 92vw); }
+  dialog::backdrop { background: rgb(0 0 0 / .35); }
+  dialog h3 { margin: 0 0 8px; font-size: 16px; }
+  dialog menu { display: flex; flex-direction: row-reverse; gap: 8px; padding: 0; margin: 18px 0 0; }
+  dialog textarea.big { min-height: 220px; font: 12px/1.5 var(--mono); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Mapping Tools</h1>
+  <nav id="nav">
+    <button data-view="apps">Applicaties</button>
+    <button data-view="map">Mappen</button>
+    <button data-view="concepts">Begrippenkaders</button>
+    <button data-view="export">Export</button>
+  </nav>
+  <span class="status" id="status"></span>
+</header>
+<main id="main"></main>
+<dialog id="dlg"></dialog>
+
+<script>
+/* =========================================================================
+ * Model (v4) — begrippenkader als spil, n:m-koppelingen met regels heen en terug
+ *
+ *  applications: [{ id, name, description, entities: [{ id, name, attributes: [{ id, name, type, required, description }] }] }]
+ *  concepts:     [{ id, term, uri, definition }]
+ *  bindings:     [{ id, ref: {appId, entityId, attributeId}, conceptId }]   — één lijn attribuut ↔ begrip
+ *  readRules:    { "<appId>|<conceptId>": Rule }  — lezen:    attributen van de app → begrip   (placeholders {attribuutnaam})
+ *  writeRules:   { "<attributeId>": Rule }        — schrijven: begrippen → attribuut          (placeholders {Begrip})
+ *  Rule = { type: 'identity'|'template'|'regex'|'expression', expr, source? }
+ *
+ *  Twee attributen → één begrip: leesregel op het begrip, schrijfregels op beide attributen.
+ *  Eén attribuut → twee begrippen: leesregels op beide begrippen, schrijfregel op het attribuut.
+ *  Een mapping A → B wordt afgeleid: schrijfregel van B, gevuld met de leesregels van A.
+ * ========================================================================= */
+const STORE_KEY = 'mapping-tools/v1';
+const UI_KEY = 'mapping-tools/ui';
+const TYPES = ['string', 'integer', 'decimal', 'boolean', 'date', 'datetime', 'identifier', 'enum', 'object', 'array'];
+const RULE_TYPES = { identity: '1-op-1', template: 'template', regex: 'regex', expression: 'expressie' };
+const RULE_ABBR = { regex: 're', expression: 'ƒ', template: 'tpl' };
+const IDENTITY = () => ({ type: 'identity', expr: '' });
+
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const uid = () => Math.random().toString(36).slice(2, 10);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+
+function emptyState() { return { version: 5, applications: [], frameworks: [], concepts: [], bindings: [], readRules: {}, writeRules: {} }; }
+const newFramework = (name, description = '', uri = '') => ({ id: uid(), name, description, uri });
+
+/** Zet oudere versies om naar v4. */
+function migrate(s) {
+  s = Object.assign(emptyState(), s, { version: s.version || 1 });
+  if (s.version < 3) {
+    const bind = (ref, conceptId) => {
+      if (!conceptId || s.bindings.some(b => b.ref.attributeId === ref.attributeId && b.conceptId === conceptId)) return;
+      s.bindings.push({ id: uid(), ref, conceptId });
+    };
+    for (const m of s.mappings || []) { bind(m.source, m.conceptId); bind(m.target, m.conceptId); }
+    for (const r of s.rules || []) {
+      for (const l of r.inputs || []) bind(l.ref, l.conceptId);
+      for (const l of r.outputs || []) {
+        bind(l.ref, l.conceptId);
+        if (r.expression) s.writeRules[l.ref.attributeId] = { type: 'expression', expr: r.expression };
+      }
+    }
+    delete s.mappings; delete s.rules;
+  }
+  if (s.version < 4) {
+    // v3: leesregel zat per lijn; nu per (app, begrip) met {attribuutnaam} als placeholder.
+    const attrName = id => s.applications.flatMap(a => a.entities.flatMap(e => e.attributes)).find(a => a.id === id)?.name;
+    for (const b of s.bindings) {
+      if (b.read && b.read.type !== 'identity') {
+        const r = { ...b.read };
+        if (r.type === 'expression') r.expr = r.expr.replace(/\bwaarde\b/g, `{${attrName(b.ref.attributeId)}}`);
+        s.readRules[`${b.ref.appId}|${b.conceptId}`] = r;
+      }
+      delete b.read;
+    }
+  }
+  s.concepts.forEach(c => { if (!Array.isArray(c.sources)) c.sources = []; });
+  // v5: begrippen horen bij een begrippenkader; losse begrippen gaan naar "Algemeen".
+  if (!Array.isArray(s.frameworks)) s.frameworks = [];
+  const orphans = s.concepts.filter(c => !s.frameworks.some(f => f.id === c.frameworkId));
+  if (orphans.length) {
+    let f = s.frameworks.find(x => x.name === 'Algemeen');
+    if (!f) { f = newFramework('Algemeen'); s.frameworks.push(f); }
+    orphans.forEach(c => c.frameworkId = f.id);
+  }
+  s.version = 5;
+  return s;
+}
+
+/* ---------- Bibliotheek met voorbeelddefinities en wettelijke grondslag ----------
+ * Bedoeld als startpunt: definities en verwijzingen moeten inhoudelijk gecontroleerd worden.
+ */
+const LAWS = {
+  BRP: ['BWBR0033715', 'Wet basisregistratie personen'],
+  WABB: ['BWBR0022428', 'Wet algemene bepalingen burgerservicenummer'],
+  BAG: ['BWBR0023466', 'Wet basisregistraties adressen en gebouwen'],
+  HRW: ['BWBR0021777', 'Handelsregisterwet 2007'],
+  BW1: ['BWBR0002656', 'Burgerlijk Wetboek Boek 1'],
+};
+const lawUrl = (bwb, art) => art ? `https://wetten.overheid.nl/jci1.3:c:${bwb}&artikel=${encodeURIComponent(art)}` : `https://wetten.overheid.nl/${bwb}`;
+const law = (key, art) => { const [bwb, name] = LAWS[key]; return { label: art ? `${name}, art. ${art}` : name, url: lawUrl(bwb, art) }; };
+const AVG = { label: 'Algemene verordening gegevensbescherming (AVG)', url: 'https://eur-lex.europa.eu/eli/reg/2016/679/oj' };
+const SEPA = { label: 'Verordening (EU) nr. 260/2012 (SEPA)', url: 'https://eur-lex.europa.eu/eli/reg/2012/260/oj' };
+const CONCEPT_LIBRARY = [
+  [['voornaam', 'voornamen'], 'De voornaam of voornamen van een natuurlijk persoon, zoals opgenomen in de akte van geboorte.', [law('BW1'), law('BRP')]],
+  [['achternaam', 'geslachtsnaam'], 'De geslachtsnaam van een natuurlijk persoon, inclusief eventuele voorvoegsels.', [law('BW1'), law('BRP')]],
+  [['naam', 'volledigenaam'], 'De volledige naam van een natuurlijk persoon, samengesteld uit voornamen en geslachtsnaam.', [law('BRP')]],
+  [['geboortedatum'], 'De datum waarop een natuurlijk persoon is geboren.', [law('BRP')]],
+  [['geslacht', 'geslachtsaanduiding'], 'De aanduiding van het geslacht van een natuurlijk persoon, zoals opgenomen in de basisregistratie personen.', [law('BRP')]],
+  [['nationaliteit'], 'De staat waarvan een natuurlijk persoon onderdaan is.', [law('BRP')]],
+  [['bsn', 'burgerservicenummer'], 'Het unieke persoonsnummer van een natuurlijk persoon, zoals bedoeld in de Wet algemene bepalingen burgerservicenummer.', [law('WABB', '1'), law('BRP')]],
+  [['adres', 'adresregel'], 'De aanduiding van de locatie van een adresseerbaar object: naam van de openbare ruimte, huisnummer en eventuele toevoegingen.', [law('BAG', '1')]],
+  [['straat', 'straatnaam', 'openbareruimte'], 'De naam van de openbare ruimte waaraan een adresseerbaar object ligt.', [law('BAG', '1')]],
+  [['huisnummer'], 'Het door de gemeente toegekende nummer van een adresseerbaar object, onderdeel van de nummeraanduiding.', [law('BAG', '1')]],
+  [['postcode'], 'De code van vier cijfers en twee letters die, samen met het huisnummer, deel uitmaakt van de nummeraanduiding.', [law('BAG', '1')]],
+  [['woonplaats', 'plaats'], 'Een door de gemeenteraad als woonplaats aangewezen gedeelte van het grondgebied van de gemeente, met een eigen naam.', [law('BAG', '1')]],
+  [['email', 'emailadres'], 'Het elektronische adres waarop een persoon of organisatie berichten ontvangt. Bij natuurlijke personen een persoonsgegeven.', [AVG]],
+  [['telefoonnummer', 'telefoon'], 'Het nummer waarop een persoon of organisatie telefonisch bereikbaar is. Bij natuurlijke personen een persoonsgegeven.', [AVG]],
+  [['kvknummer', 'kvk', 'handelsregisternummer'], 'Het unieke nummer waaronder een onderneming of rechtspersoon in het Handelsregister is ingeschreven.', [law('HRW')]],
+  [['iban', 'rekeningnummer', 'bankrekeningnummer'], 'Het internationale bankrekeningnummer (IBAN) volgens ISO 13616.', [SEPA]],
+  [['klantnummer', 'klantid', 'debiteurnummer', 'relatienummer'], 'Het nummer waarmee de organisatie een klant of debiteur binnen haar eigen administratie uniek identificeert.', []],
+];
+const normTerm = t => String(t).toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
+function libraryEntry(term) {
+  const n = normTerm(term);
+  const hit = CONCEPT_LIBRARY.find(([keys]) => keys.includes(n));
+  return hit && { definition: hit[1], sources: hit[2] };
+}
+/** Vul lege definities en ontbrekende bronnen aan uit de bibliotheek. Geeft [aangevuld, niet gevonden] terug. */
+function fillFromLibrary(concepts) {
+  let filled = 0; const missing = [];
+  for (const c of concepts) {
+    const e = libraryEntry(c.term);
+    if (!e) { if (!c.definition) missing.push(c.term); continue; }
+    let changed = false;
+    if (!c.definition) { c.definition = e.definition; changed = true; }
+    for (const s of e.sources) if (!c.sources.some(x => x.url === s.url)) { c.sources.push({ ...s, note: 'voorbeeld — controleren' }); changed = true; }
+    if (changed) filled++;
+  }
+  return [filled, missing];
+}
+function load() {
+  try { const s = JSON.parse(localStorage.getItem(STORE_KEY)); if (s && s.applications) return migrate(s); } catch {}
+  return emptyState();
+}
+function defaultUi() { return { view: 'apps', appId: null, leftId: null, rightId: null, conceptId: null, showAll: false, exportL: null, exportR: null, exportApp: null }; }
+function loadUi() {
+  try { return Object.assign(defaultUi(), JSON.parse(localStorage.getItem(UI_KEY)) || {}); } catch { return defaultUi(); }
+}
+
+let state = load();
+let ui = loadUi();
+let transient = { selBinding: null, focusConcept: null, pending: null, hoverAttr: null, hoverConcept: null, drag: null, extra: new Set(), samples: {}, oldName: null };
+
+let saveTimer;
+function save() {
+  clearTimeout(saveTimer);
+  $('#status').textContent = 'Opslaan…';
+  saveTimer = setTimeout(() => {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(state));
+      localStorage.setItem(UI_KEY, JSON.stringify(ui));
+      $('#status').textContent = 'Opgeslagen';
+    } catch { $('#status').textContent = 'Opslaan mislukt (exporteer je werk)'; }
+  }, 250);
+}
+
+/* ---------- Lookups ---------- */
+const getApp = id => state.applications.find(a => a.id === id);
+const getConcept = id => state.concepts.find(c => c.id === id);
+const getBinding = id => state.bindings.find(b => b.id === id);
+const getAttr = id => { for (const a of state.applications) for (const e of a.entities) for (const x of e.attributes) if (x.id === id) return x; };
+const bindingsForAttr = attrId => state.bindings.filter(b => b.ref.attributeId === attrId);
+const bindingsOfApp = appId => state.bindings.filter(b => b.ref.appId === appId);
+const attrsFor = (appId, conceptId) => state.bindings.filter(b => b.ref.appId === appId && b.conceptId === conceptId);
+const rkey = (appId, conceptId) => `${appId}|${conceptId}`;
+const readRule = (appId, conceptId) => state.readRules[rkey(appId, conceptId)] || IDENTITY();
+const writeRule = attrId => state.writeRules[attrId] || IDENTITY();
+
+function resolve(ref) {
+  const app = getApp(ref.appId); if (!app) return null;
+  const entity = app.entities.find(e => e.id === ref.entityId); if (!entity) return null;
+  const attr = entity.attributes.find(a => a.id === ref.attributeId); if (!attr) return null;
+  return { app, entity, attr, path: `${entity.name}.${attr.name}` };
+}
+function conceptsForAttr(attrId) {
+  return [...new Set(bindingsForAttr(attrId).map(b => b.conceptId))].map(getConcept).filter(Boolean);
+}
+function conceptUsage(conceptId) {
+  return state.bindings.filter(b => b.conceptId === conceptId).map(b => ({ b, ...resolve(b.ref) })).filter(u => u.attr);
+}
+/* ---------- Begrippenkaders ---------- */
+const ALL = '__all';
+const getFramework = id => state.frameworks.find(f => f.id === id);
+const fwName = c => getFramework(c?.frameworkId)?.name || '';
+/** Het kader waarin nieuwe begrippen terechtkomen (bij "alle kaders": het eerste). */
+function activeFramework() {
+  let f = getFramework(ui.frameworkId) || state.frameworks[0];
+  if (!f) { f = newFramework('Algemeen'); state.frameworks.push(f); }
+  return f;
+}
+/** Valt het begrip binnen het in de mapping gekozen kader? */
+const inScope = c => ui.frameworkId === ALL || c?.frameworkId === activeFramework().id;
+const conceptsIn = fwId => state.concepts.filter(c => c.frameworkId === fwId);
+function frameworkOptions(selected, withAll) {
+  return (withAll ? `<option value="${ALL}" ${selected === ALL ? 'selected' : ''}>Alle kaders</option>` : '')
+    + state.frameworks.map(f => `<option value="${f.id}" ${f.id === selected ? 'selected' : ''}>${esc(f.name)} (${conceptsIn(f.id).length})</option>`).join('');
+}
+
+/** Zoek een begrip op term binnen één kader (dezelfde term mag in meerdere kaders voorkomen). */
+function conceptByTerm(term, frameworkId = activeFramework().id) {
+  const t = String(term).trim().toLowerCase();
+  return state.concepts.find(c => c.frameworkId === frameworkId && c.term.trim().toLowerCase() === t);
+}
+function conceptColor(id) {
+  if (!id) return 'var(--line)';
+  let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return `hsl(${h % 360} 62% 52%)`;
+}
+function humanize(name) {
+  const s = String(name).replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_\-.]+/g, ' ').trim().toLowerCase();
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+function countAttrs(app) { return app.entities.reduce((n, e) => n + e.attributes.length, 0); }
+function ruleLabel(r) { return !r || r.type === 'identity' ? '1-op-1' : `${RULE_TYPES[r.type]}: ${r.expr}`; }
+const termOf = id => getConcept(id)?.term;
+
+/** Koppelgroep: alle lijnen binnen één applicatie die via attributen/begrippen met elkaar verbonden zijn. */
+function groupOf(binding) {
+  const appId = binding.ref.appId, bs = bindingsOfApp(appId);
+  const attrs = new Set([binding.ref.attributeId]), cons = new Set([binding.conceptId]);
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const b of bs) {
+      const a = attrs.has(b.ref.attributeId), c = cons.has(b.conceptId);
+      if (a !== c) { attrs.add(b.ref.attributeId); cons.add(b.conceptId); grew = true; }
+    }
+  }
+  return { appId, bindings: bs.filter(b => attrs.has(b.ref.attributeId)), attrIds: [...attrs], conceptIds: [...cons] };
+}
+/** Een lijn is niet eenduidig als de koppeling n:1 of 1:n is en er nog een 1-op-1-regel op zit. */
+function bindingIssues(b) {
+  const out = [];
+  const nAttrs = attrsFor(b.ref.appId, b.conceptId).length, nCons = bindingsForAttr(b.ref.attributeId).length;
+  if (nAttrs === 1 && nCons === 1) return out;
+  const an = getAttr(b.ref.attributeId)?.name, t = termOf(b.conceptId);
+  if (readRule(b.ref.appId, b.conceptId).type === 'identity')
+    out.push(nAttrs > 1 ? `Lezen ${t}: komt uit ${nAttrs} attributen — kies bijv. een template.` : `Lezen ${t}: ${an} bevat meerdere begrippen — kies bijv. regex of split.`);
+  if (writeRule(b.ref.attributeId).type === 'identity')
+    out.push(nCons > 1 ? `Schrijven ${an}: opgebouwd uit ${nCons} begrippen — kies bijv. een template.` : `Schrijven ${an}: ${t} is verdeeld over meerdere attributen — kies bijv. regex of split.`);
+  return out;
+}
+
+/* ---------- Expressies: kleine, veilige evaluator ----------
+ * Grammatica: literal 'tekst' | "tekst" | getal | {placeholder} | functie(arg, …) | (expr), met postfix [index].
+ * Functies: concat, split(s, sep, limiet?), join, slice, first, last, lower, upper, trim, replace, substring, coalesce.
+ */
+const toStr = v => Array.isArray(v) ? v.join(' ') : String(v ?? '');
+const FUNCS = {
+  concat: (...a) => a.map(toStr).join(''),
+  split: (s, sep = ' ', limit) => {
+    const p = toStr(s).split(sep);
+    return limit == null ? p : [...p.slice(0, limit - 1), p.slice(limit - 1).join(sep)].filter((x, i) => i < p.length);
+  },
+  join: (arr, sep = ' ') => (Array.isArray(arr) ? arr : [arr]).join(sep),
+  slice: (x, a, b) => x.slice(a, b),
+  first: x => Array.isArray(x) ? x[0] ?? '' : x,
+  last: x => Array.isArray(x) ? x.at(-1) ?? '' : x,
+  lower: s => toStr(s).toLowerCase(),
+  upper: s => toStr(s).toUpperCase(),
+  trim: s => toStr(s).trim(),
+  replace: (s, a, b) => toStr(s).split(a).join(b),
+  substring: (s, a, b) => toStr(s).substring(a, b),
+  coalesce: (...a) => a.find(x => x !== '' && x != null) ?? '',
+};
+function evalExpr(src, vars) {
+  let i = 0;
+  const peek = () => { while (/\s/.test(src[i] || '')) i++; return src[i]; };
+  const expect = c => { if (peek() !== c) throw new Error(`'${c}' verwacht`); i++; };
+  function primary() {
+    const c = peek();
+    if (c === "'" || c === '"') {
+      i++; let s = '';
+      while (i < src.length && src[i] !== c) { if (src[i] === '\\') i++; s += src[i++]; }
+      if (src[i] !== c) throw new Error('tekst niet afgesloten');
+      i++; return s;
+    }
+    if (c === '{') {
+      const j = src.indexOf('}', i); if (j < 0) throw new Error("'}' verwacht");
+      const k = src.slice(i + 1, j); i = j + 1;
+      if (!vars.has(k)) throw new Error(`onbekend: {${k}}`);
+      return vars.get(k);
+    }
+    if (c === '(') { i++; const v = postfix(); expect(')'); return v; }
+    const num = /^-?\d+(\.\d+)?/.exec(src.slice(i));
+    if (num) { i += num[0].length; return Number(num[0]); }
+    const id = /^[A-Za-z_]\w*/.exec(src.slice(i));
+    if (id) {
+      i += id[0].length;
+      const fn = FUNCS[id[0]];
+      if (!fn) throw new Error(`onbekende functie: ${id[0]}`);
+      expect('(');
+      const args = [];
+      if (peek() !== ')') { args.push(postfix()); while (peek() === ',') { i++; args.push(postfix()); } }
+      expect(')');
+      return fn(...args);
+    }
+    throw new Error('onverwacht: ' + (c ?? 'einde'));
+  }
+  function postfix() {
+    let v = primary();
+    while (peek() === '[') {
+      i++; const n = postfix(); expect(']');
+      v = Array.isArray(v) ? (v.at(n) ?? '') : toStr(v).at(n) ?? '';
+    }
+    return v;
+  }
+  const v = postfix();
+  if (peek() !== undefined) throw new Error('onverwacht: ' + peek());
+  return v;
+}
+/** Voer een regel uit. inputs: [{name, value}] (attribuutnamen bij lezen, begripstermen bij schrijven). */
+function evalRule(rule, inputs) {
+  const vars = new Map(inputs.map(x => [x.name, x.value]));
+  const first = inputs[0]?.value ?? '';
+  switch (rule.type) {
+    case 'template': return rule.expr.replace(/\{([^}]+)\}/g, (_, k) => toStr(vars.get(k)));
+    case 'regex': {
+      const src = rule.source && vars.has(rule.source) ? vars.get(rule.source) : first;
+      const m = new RegExp(rule.expr).exec(toStr(src));
+      if (!m) throw new Error('geen match');
+      return m[1] ?? m[0];
+    }
+    case 'expression': return toStr(evalExpr(rule.expr, vars));
+    default: return toStr(first);
+  }
+}
+
+/* ---------- Formules (voor weergave en export) ---------- */
+/** Regel als formule, met placeholders vervangen door `vars` (naam → expressie). */
+function ruleFormula(r, vars) {
+  const first = [...vars.values()][0] ?? '?';
+  const v = k => vars.get(k) ?? `?${k}`;
+  switch (r.type) {
+    case 'template': {
+      const parts = r.expr.split(/(\{[^}]+\})/).filter(Boolean)
+        .map(p => /^\{.+\}$/.test(p) ? v(p.slice(1, -1)) : `'${p}'`);
+      return parts.length === 1 ? parts[0] : `concat(${parts.join(', ')})`;
+    }
+    case 'regex': return `match(${r.source ? v(r.source) : first}, /${r.expr}/)`;
+    case 'expression': return r.expr.replace(/\{([^}]+)\}/g, (_, k) => v(k));
+    default: return first;
+  }
+}
+/** Hoe applicatie `appId` een begrip levert, als formule over haar attribuutpaden. */
+function readFormula(appId, conceptId) {
+  const bs = attrsFor(appId, conceptId); if (!bs.length) return null;
+  const vars = new Map(bs.map(b => resolve(b.ref)).filter(Boolean).map(x => [x.attr.name, x.path]));
+  return ruleFormula(readRule(appId, conceptId), vars);
+}
+/** Per doelattribuut: schrijfregel van het doel, gevuld met de leesregels van de bron. */
+function deriveFormulas(fromId, toId) {
+  return [...new Set(bindingsOfApp(toId).map(b => b.ref.attributeId))].map(attrId => {
+    const bs = bindingsForAttr(attrId), x = resolve(bs[0].ref);
+    const missing = [];
+    const vars = new Map(bs.map(b => {
+      const f = readFormula(fromId, b.conceptId);
+      if (!f) missing.push(b.conceptId);
+      return [termOf(b.conceptId), f ?? `?${termOf(b.conceptId)}`];
+    }));
+    return { attrId, path: x?.path, formula: `${x?.path} = ${ruleFormula(writeRule(attrId), vars)}`, missing };
+  }).filter(f => f.path);
+}
+
+/* ---------- Mutations ---------- */
+/** Verwijder regels die niet meer bij een lijn horen. */
+function pruneRules() {
+  const live = new Set(state.bindings.map(b => rkey(b.ref.appId, b.conceptId)));
+  for (const k of Object.keys(state.readRules)) if (!live.has(k)) delete state.readRules[k];
+  const liveAttrs = new Set(state.bindings.map(b => b.ref.attributeId));
+  for (const k of Object.keys(state.writeRules)) if (!liveAttrs.has(k)) delete state.writeRules[k];
+}
+function removeBindings(pred) { state.bindings = state.bindings.filter(b => !pred(b)); pruneRules(); }
+function deleteAttr(appId, entityId, attrId) {
+  const ent = getApp(appId).entities.find(e => e.id === entityId);
+  ent.attributes = ent.attributes.filter(a => a.id !== attrId);
+  removeBindings(b => b.ref.attributeId === attrId);
+}
+function deleteEntity(appId, entityId) {
+  getApp(appId).entities = getApp(appId).entities.filter(e => e.id !== entityId);
+  removeBindings(b => b.ref.entityId === entityId);
+}
+function deleteApp(appId) {
+  state.applications = state.applications.filter(a => a.id !== appId);
+  removeBindings(b => b.ref.appId === appId);
+}
+function newConcept(term, definition = '', frameworkId = activeFramework().id) {
+  const c = { id: uid(), frameworkId, term: term.trim(), uri: '', definition, sources: [] };
+  state.concepts.push(c);
+  return c;
+}
+function renameIn(rule, oldName, newName) {
+  if (!rule) return;
+  if (rule.expr) rule.expr = rule.expr.split(`{${oldName}}`).join(`{${newName}}`);
+  if (rule.source === oldName) rule.source = newName;
+}
+function renameConceptRefs(oldTerm, newTerm) { Object.values(state.writeRules).forEach(r => renameIn(r, oldTerm, newTerm)); }
+function renameAttrRefs(appId, oldName, newName) {
+  for (const [k, r] of Object.entries(state.readRules)) if (k.startsWith(appId + '|')) renameIn(r, oldName, newName);
+}
+/** Stel bij n:1 een template voor (samenvoegen is te raden, splitsen niet). */
+function ensureDefaults(appId, attrId, conceptId) {
+  const as = attrsFor(appId, conceptId);
+  if (as.length > 1 && readRule(appId, conceptId).type === 'identity')
+    state.readRules[rkey(appId, conceptId)] = { type: 'template', expr: as.map(b => `{${getAttr(b.ref.attributeId)?.name}}`).join(' ') };
+  const cs = bindingsForAttr(attrId);
+  if (cs.length > 1 && writeRule(attrId).type === 'identity')
+    state.writeRules[attrId] = { type: 'template', expr: cs.map(b => `{${termOf(b.conceptId)}}`).join(' ') };
+}
+function bind(ref, conceptId) {
+  let b = state.bindings.find(x => x.ref.attributeId === ref.attributeId && x.conceptId === conceptId);
+  if (!b) {
+    b = { id: uid(), ref, conceptId };
+    state.bindings.push(b);
+    ensureDefaults(ref.appId, ref.attributeId, conceptId);
+  }
+  return b;
+}
+function mergeConcept(fromId, toId) {
+  for (const b of state.bindings) if (b.conceptId === fromId) b.conceptId = toId;
+  const seen = new Set();
+  state.bindings = state.bindings.filter(b => { const k = b.ref.attributeId + '|' + b.conceptId; if (seen.has(k)) return false; seen.add(k); return true; });
+  for (const [k, r] of Object.entries(state.readRules)) {
+    const [appId, cId] = k.split('|');
+    if (cId !== fromId) continue;
+    if (!state.readRules[rkey(appId, toId)]) state.readRules[rkey(appId, toId)] = r;
+    delete state.readRules[k];
+  }
+  renameConceptRefs(termOf(fromId), termOf(toId));
+  state.concepts = state.concepts.filter(c => c.id !== fromId);
+  pruneRules();
+}
+
+/* ---------- JSON output ---------- */
+function refJson(ref) {
+  const r = resolve(ref);
+  return r ? { application: r.app.name, entity: r.entity.name, attribute: r.attr.name, path: r.path, type: r.attr.type, required: !!r.attr.required } : null;
+}
+function conceptJson(id) {
+  const c = getConcept(id);
+  return c ? { id: c.id, term: c.term, framework: fwName(c), uri: c.uri || null } : null;
+}
+function ruleJson(r) {
+  switch (r?.type) {
+    case 'regex': return { type: 'regex', pattern: r.expr, source: r.source || null, capture: 'first group, else whole match' };
+    case 'expression': return { type: 'expression', expression: r.expr };
+    case 'template': return { type: 'template', template: r.expr };
+    default: return { type: 'identity' };
+  }
+}
+const PLACEHOLDERS = { read: '{attribuutnaam} verwijst naar een attribuut van de applicatie', write: '{Begrip} verwijst naar een begrip (term)' };
+function appConcepts(appId) { return [...new Set(bindingsOfApp(appId).map(b => b.conceptId))]; }
+function appAttrs(appId) { return [...new Set(bindingsOfApp(appId).map(b => b.ref.attributeId))]; }
+function readJson(appId, conceptId) {
+  return { concept: conceptJson(conceptId), from: attrsFor(appId, conceptId).map(b => refJson(b.ref)).filter(Boolean), rule: ruleJson(readRule(appId, conceptId)), formula: readFormula(appId, conceptId) };
+}
+function writeJson(attrId) {
+  const bs = bindingsForAttr(attrId);
+  return { to: refJson(bs[0].ref), concepts: bs.map(b => conceptJson(b.conceptId)), rule: ruleJson(writeRule(attrId)) };
+}
+/** Hoe één applicatie aan het begrippenkader hangt (lezen + schrijven). */
+function appBindingJson(appId) {
+  const app = getApp(appId);
+  return {
+    format: 'mapping-tools/binding@2', generatedAt: new Date().toISOString(), placeholders: PLACEHOLDERS,
+    application: app ? { id: app.id, name: app.name } : null,
+    read: appConcepts(appId).map(c => readJson(appId, c)),
+    write: appAttrs(appId).map(writeJson).filter(x => x.to),
+  };
+}
+/** Afgeleide transformatie A → B via gedeelde begrippen. */
+function transformJson(fromId, toId) {
+  const from = getApp(fromId), to = getApp(toId);
+  const provided = new Set(appConcepts(fromId));
+  const needed = appConcepts(toId);
+  const formulas = new Map(deriveFormulas(fromId, toId).map(f => [f.attrId, f]));
+  return {
+    format: 'mapping-tools/transform@2', generatedAt: new Date().toISOString(), placeholders: PLACEHOLDERS,
+    source: from ? { id: from.id, name: from.name } : null,
+    target: to ? { id: to.id, name: to.name } : null,
+    read: needed.filter(c => provided.has(c)).map(c => readJson(fromId, c)),
+    write: appAttrs(toId).map(id => {
+      const f = formulas.get(id);
+      return { ...writeJson(id), formula: f?.formula, complete: !f?.missing.length, missing: (f?.missing || []).map(conceptJson) };
+    }).filter(x => x.to),
+  };
+}
+function conceptIndexJson() {
+  return {
+    format: 'mapping-tools/concept-index@3', generatedAt: new Date().toISOString(),
+    frameworks: state.frameworks.map(f => ({ id: f.id, name: f.name, description: f.description || null, uri: f.uri || null, concepts: conceptsIn(f.id).length })),
+    concepts: state.concepts.map(c => {
+      const usage = conceptUsage(c.id);
+      return {
+        id: c.id, framework: { id: c.frameworkId, name: fwName(c) }, term: c.term, uri: c.uri || null, definition: c.definition || null,
+        sources: (c.sources || []).map(s => ({ label: s.label, url: s.url || null, note: s.note || null })),
+        applications: [...new Set(usage.map(u => u.app.name))],
+        occurrences: usage.map(u => ({
+          application: { id: u.app.id, name: u.app.name }, entity: u.entity.name, attribute: u.attr.name, path: u.path, type: u.attr.type,
+          read: ruleJson(readRule(u.app.id, c.id)), write: ruleJson(writeRule(u.attr.id)),
+        })),
+      };
+    }),
+  };
+}
+function download(name, data) {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+const slug = s => String(s || 'x').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+/* ---------- JSON Schema (draft 2020-12) uit het datamodel ---------- */
+const SCHEMA_TYPES = {
+  string: { type: 'string' }, integer: { type: 'integer' }, decimal: { type: 'number' }, boolean: { type: 'boolean' },
+  date: { type: 'string', format: 'date' }, datetime: { type: 'string', format: 'date-time' },
+  identifier: { type: 'string' }, enum: { type: 'string' }, object: { type: 'object' }, array: { type: 'array' },
+};
+function appSchema(app, withConcepts = true) {
+  // Een object/array-attribuut met dezelfde naam als een entiteit verwijst naar die entiteit (zoals bij import uit voorbeeld-JSON).
+  const entByName = new Map(app.entities.map(e => [e.name.toLowerCase(), e.name]));
+  const defs = {};
+  for (const e of app.entities) {
+    const properties = {};
+    for (const a of e.attributes) {
+      if (!a.name) continue;
+      let p = { ...SCHEMA_TYPES[a.type] || { type: 'string' } };
+      const ref = entByName.get(a.name.toLowerCase());
+      if (a.type === 'object' && ref) p = { $ref: `#/$defs/${ref}` };
+      if (a.type === 'array') p.items = ref ? { $ref: `#/$defs/${ref}` } : {};
+      if (a.description) p.description = a.description;
+      if (withConcepts) {
+        const bs = bindingsForAttr(a.id);
+        if (bs.length) p['x-begrippen'] = bs.map(b => {
+          const c = getConcept(b.conceptId);
+          const r = readRule(app.id, b.conceptId), w = writeRule(a.id);
+          return {
+            term: c?.term, kader: fwName(c), ...(c?.uri ? { uri: c.uri } : {}),
+            ...(r.type !== 'identity' ? { lezen: ruleJson(r) } : {}),
+            ...(w.type !== 'identity' ? { schrijven: ruleJson(w) } : {}),
+          };
+        });
+      }
+      properties[a.name] = p;
+    }
+    const required = e.attributes.filter(a => a.required && a.name).map(a => a.name);
+    defs[e.name] = { type: 'object', properties, ...(required.length ? { required } : {}) };
+  }
+  return {
+    $schema: 'https://json-schema.org/draft/2020-12/schema',
+    $id: `urn:mapping-tools:${slug(app.name)}`,
+    title: app.name,
+    ...(app.description ? { description: app.description } : {}),
+    ...(app.entities.length === 1 ? { $ref: `#/$defs/${app.entities[0].name}` } : {}),
+    $defs: defs,
+  };
+}
+
+/* ---------- Model import (eigen formaat, JSON Schema of voorbeeld-JSON) ---------- */
+function inferModel(data, rootName) {
+  if (data && Array.isArray(data.entities)) {
+    return data.entities.map(e => ({
+      name: e.name, attributes: (e.attributes || []).map(a => ({
+        name: a.name, type: TYPES.includes(a.type) ? a.type : 'string', required: !!a.required, description: a.description || '',
+      })),
+    }));
+  }
+  const defs = data && (data.$defs || data.definitions || (data.components && data.components.schemas));
+  if (data && (defs || data.properties)) {
+    const out = [];
+    if (data.properties) out.push(schemaEntity(data.title || rootName, data));
+    for (const [n, s] of Object.entries(defs || {})) out.push(schemaEntity(n, s));
+    return out;
+  }
+  const out = [];
+  walkSample(Array.isArray(data) ? data[0] : data, rootName, out);
+  return out;
+}
+function schemaEntity(name, s) {
+  const req = new Set(s.required || []);
+  return { name, attributes: Object.entries(s.properties || {}).map(([k, p]) => ({ name: k, type: schemaType(p), required: req.has(k), description: p.description || '' })) };
+}
+function schemaType(p) {
+  if (p.$ref) return 'object';
+  if (p.enum) return 'enum';
+  const t = Array.isArray(p.type) ? p.type.find(x => x !== 'null') : p.type;
+  if (t === 'string' && p.format === 'date') return 'date';
+  if (t === 'string' && p.format === 'date-time') return 'datetime';
+  if (t === 'number') return 'decimal';
+  return TYPES.includes(t) ? t : 'string';
+}
+function walkSample(obj, name, out) {
+  if (!obj || typeof obj !== 'object') return;
+  const ent = { name, attributes: [] }; out.push(ent);
+  for (const [k, v] of Object.entries(obj)) {
+    if (Array.isArray(v)) { ent.attributes.push({ name: k, type: 'array' }); if (v[0] && typeof v[0] === 'object') walkSample(v[0], k, out); }
+    else if (v && typeof v === 'object') { ent.attributes.push({ name: k, type: 'object' }); walkSample(v, k, out); }
+    else ent.attributes.push({ name: k, type: sampleType(v) });
+  }
+}
+function sampleType(v) {
+  if (typeof v === 'boolean') return 'boolean';
+  if (typeof v === 'number') return Number.isInteger(v) ? 'integer' : 'decimal';
+  if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) return 'date';
+  if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(v)) return 'datetime';
+  return 'string';
+}
+function mergeModel(app, entities) {
+  for (const e of entities) {
+    let ent = app.entities.find(x => x.name.toLowerCase() === String(e.name).toLowerCase());
+    if (!ent) { ent = { id: uid(), name: e.name, attributes: [] }; app.entities.push(ent); }
+    for (const a of e.attributes) {
+      if (ent.attributes.some(x => x.name.toLowerCase() === String(a.name).toLowerCase())) continue;
+      ent.attributes.push({ id: uid(), name: a.name, type: a.type || 'string', required: !!a.required, description: a.description || '' });
+    }
+  }
+}
+
+/* ---------- Modal ---------- */
+function modal({ title, body, ok = 'OK', onOpen }) {
+  return new Promise(res => {
+    const d = $('#dlg');
+    d.innerHTML = `<form method="dialog"><h3>${esc(title)}</h3><div>${body}</div>
+      <menu><button value="ok" class="primary">${esc(ok)}</button><button value="cancel" formnovalidate>Annuleren</button></menu></form>`;
+    d.returnValue = '';
+    d.onclose = () => res(d.returnValue === 'ok' ? Object.fromEntries(new FormData($('form', d))) : null);
+    d.showModal();
+    onOpen && onOpen(d);
+  });
+}
+async function askConcept({ title, intro, attrIds, fallback }) {
+  const suggestions = [...new Map(attrIds.flatMap(conceptsForAttr).map(c => [c.id, c])).values()];
+  const fw0 = suggestions.find(inScope)?.frameworkId || activeFramework().id;
+  const initial = suggestions.find(c => c.frameworkId === fw0)?.term || humanize(fallback);
+  const datalist = fwId => conceptsIn(fwId).map(c => `<option value="${esc(c.term)}">`).join('');
+  const res = await modal({
+    title, ok: 'Koppel',
+    body: `
+      <p class="muted">${intro}</p>
+      ${suggestions.length ? `<div class="muted small">Al gekoppeld aan: ${suggestions.map(c =>
+        `<span class="chip" data-pick="${esc(c.term)}" data-fw="${c.frameworkId}" title="${esc(fwName(c))}"><span class="dot" style="background:${conceptColor(c.id)}"></span>${esc(c.term)}
+          <span class="muted">· ${esc(fwName(c))}</span></span>`).join('')}</div>` : ''}
+      <label>Begrippenkader <select name="fw">${frameworkOptions(fw0, false)}</select></label>
+      <label>Begrip (bestaand in dit kader, of nieuw)
+        <input name="term" list="conceptList" required value="${esc(initial)}" autocomplete="off"></label>
+      <datalist id="conceptList">${datalist(fw0)}</datalist>
+      <label>Definitie <span class="muted">(alleen gebruikt bij een nieuw begrip)</span>
+        <textarea name="definition" rows="2"></textarea></label>`,
+    onOpen: d => {
+      const inp = $('input[name=term]', d), sel = $('select[name=fw]', d);
+      inp.select();
+      sel.onchange = () => { $('#conceptList', d).innerHTML = datalist(sel.value); };
+      $$('[data-pick]', d).forEach(ch => ch.onclick = () => { inp.value = ch.dataset.pick; sel.value = ch.dataset.fw; sel.onchange(); inp.focus(); });
+    },
+  });
+  if (!res) return null;
+  return conceptByTerm(res.term, res.fw) || newConcept(res.term, res.definition, res.fw);
+}
+
+/* =========================================================================
+ * Rendering
+ * ========================================================================= */
+function render() {
+  const keep = { L: $('#panelL')?.scrollTop, R: $('#panelR')?.scrollTop, G: $('#gutter')?.scrollTop, D: $('.detail')?.scrollTop, C: $('.content')?.scrollTop };
+  $$('#nav button').forEach(b => b.classList.toggle('active', b.dataset.view === ui.view));
+  $('#main').innerHTML = { apps: viewApps, map: viewMap, concepts: viewConcepts, export: viewExport }[ui.view]();
+  if ($('#panelL')) { $('#panelL').scrollTop = keep.L || 0; $('#panelR').scrollTop = keep.R || 0; $('#gutter').scrollTop = keep.G || 0; }
+  if ($('.detail') && keep.D) $('.detail').scrollTop = keep.D;
+  if ($('.content') && keep.C) $('.content').scrollTop = keep.C;
+  if (ui.view === 'map') {
+    $$('.map-panel, #gutter').forEach(p => p.addEventListener('scroll', drawLines, { passive: true }));
+    drawLines();
+    updateGroupTest();
+  }
+}
+
+/* ---------- Applicaties ---------- */
+function viewApps() {
+  const app = getApp(ui.appId);
+  const list = state.applications.map(a => `
+    <li class="${a.id === ui.appId ? 'sel' : ''}" data-act="app-sel" data-id="${a.id}">${esc(a.name)}<small>${a.entities.length} entiteiten · ${countAttrs(a)} attributen · ${appConcepts(a.id).length} begrippen</small></li>`).join('');
+  return `<div class="split">
+    <aside class="sidebar">
+      <button class="primary" data-act="app-new">+ Nieuwe applicatie</button>
+      <ul class="list">${list}</ul>
+    </aside>
+    <section class="content">${app ? appEditor(app) : appsEmpty()}</section>
+  </div>`;
+}
+function appsEmpty() {
+  return `<div class="empty">
+    <h2>${state.applications.length ? 'Kies een applicatie' : 'Nog geen applicaties'}</h2>
+    <p>Maak een applicatie aan en leg het datamodel vast: entiteiten met hun attributen.
+       Koppel daarna in <b>Mappen</b> de attributen aan begrippen uit het begrippenkader.</p>
+    ${state.applications.length ? '' : '<button data-act="demo">Voorbeelddata laden</button>'}
+  </div>`;
+}
+function appEditor(app) {
+  const tab = ui.appTab === 'schema' ? 'schema' : 'model';
+  return `
+    <div class="row">
+      <input class="title-input" data-f="app-name" value="${esc(app.name)}" placeholder="Naam applicatie">
+      <button data-act="model-import">Importeer model (JSON)</button>
+      <button class="danger" data-act="app-del">Verwijder</button>
+    </div>
+    <textarea data-f="app-desc" placeholder="Omschrijving van de applicatie…" rows="2">${esc(app.description)}</textarea>
+    <div class="tabs">
+      <button class="${tab === 'model' ? 'active' : ''}" data-act="app-tab" data-tab="model">Datamodel</button>
+      <button class="${tab === 'schema' ? 'active' : ''}" data-act="app-tab" data-tab="schema">JSON Schema</button>
+    </div>
+    ${tab === 'schema' ? schemaPane(app) : `
+      ${app.entities.map(e => entityCard(app, e)).join('')}
+      <button data-act="ent-add">+ Entiteit toevoegen</button>`}`;
+}
+function schemaPane(app) {
+  return `
+    <div class="row" style="margin:12px 0">
+      <label class="small" style="margin:0;display:flex;gap:6px;align-items:center">
+        <input type="checkbox" data-f="schema-concepts" ${ui.schemaConcepts !== false ? 'checked' : ''}> begrippen als annotatie (<span class="mono">x-begrippen</span>)</label>
+      <span style="flex:1"></span>
+      <button data-act="schema-dl">Download</button><button data-act="copy" data-src="sj">Kopieer</button>
+    </div>
+    <pre class="json" id="sj" style="max-height:none">${esc(JSON.stringify(appSchema(app, ui.schemaConcepts !== false), null, 2))}</pre>`;
+}
+function entityCard(app, e) {
+  const rows = e.attributes.map(a => `
+    <tr>
+      <td><input data-f="attr-name" data-ent="${e.id}" data-attr="${a.id}" value="${esc(a.name)}" placeholder="attribuutnaam"></td>
+      <td><select data-f="attr-type" data-ent="${e.id}" data-attr="${a.id}">
+        ${TYPES.map(t => `<option ${t === a.type ? 'selected' : ''}>${t}</option>`).join('')}</select></td>
+      <td><input type="checkbox" data-f="attr-req" data-ent="${e.id}" data-attr="${a.id}" ${a.required ? 'checked' : ''}></td>
+      <td><input data-f="attr-desc" data-ent="${e.id}" data-attr="${a.id}" value="${esc(a.description)}" placeholder="omschrijving"></td>
+      <td>${conceptsForAttr(a.id).map(conceptChip).join('')}</td>
+      <td><button class="icon" data-act="attr-del" data-ent="${e.id}" data-attr="${a.id}" title="Verwijder attribuut">✕</button></td>
+    </tr>`).join('');
+  return `<div class="card">
+    <div class="card-head">
+      <input data-f="ent-name" data-ent="${e.id}" value="${esc(e.name)}" placeholder="Entiteit">
+      <span class="muted">${e.attributes.length} attributen</span>
+      <span style="flex:1"></span>
+      <button class="icon" data-act="ent-del" data-ent="${e.id}" title="Verwijder entiteit">✕</button>
+    </div>
+    ${e.attributes.length ? `<table class="attrs"><thead><tr><th>Attribuut</th><th>Type</th><th>Verplicht</th><th>Omschrijving</th><th>Begrippen</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : ''}
+    <div class="card-foot"><button class="ghost" data-act="attr-add" data-ent="${e.id}">+ Attribuut</button></div>
+  </div>`;
+}
+function conceptChip(c) {
+  return `<span class="chip" data-act="concept-goto" data-id="${c.id}" title="${esc(fwName(c))}${c.definition ? ': ' + esc(c.definition) : ''}"><span class="dot" style="background:${conceptColor(c.id)}"></span>${esc(c.term)}</span>`;
+}
+
+/* ---------- Mappen: applicatie — begrippen — applicatie ---------- */
+function viewMap() {
+  if (!state.applications.length) return `<div class="empty"><h2>Eerst applicaties</h2><p>Maak een applicatie met een datamodel aan.</p></div>`;
+  if (!getApp(ui.leftId)) ui.leftId = state.applications[0].id;
+  if (!getApp(ui.rightId)) ui.rightId = (state.applications.find(a => a.id !== ui.leftId) || state.applications[0]).id;
+  const opts = sel => state.applications.map(a => `<option value="${a.id}" ${a.id === sel ? 'selected' : ''}>${esc(a.name)}</option>`).join('');
+  const nodes = gutterConcepts();
+  const shared = nodes.filter(n => n.l && n.r).length;
+  const onlyL = nodes.filter(n => n.l && !n.r).length, onlyR = nodes.filter(n => n.r && !n.l).length;
+  const hidden = state.bindings.filter(b => (b.ref.appId === ui.leftId || b.ref.appId === ui.rightId) && !inScope(getConcept(b.conceptId))).length;
+  return `
+    <div class="map-toolbar">
+      <select data-f="map-left">${opts(ui.leftId)}</select>
+      <button data-act="map-swap" title="Wissel om">⇄</button>
+      <select data-f="map-right">${opts(ui.rightId)}</select>
+      <span class="muted small">${shared} gedeeld · ${onlyL} alleen links · ${onlyR} alleen rechts${hidden ? ` · <span title="Koppelingen aan begrippen uit andere kaders worden niet getoond">${hidden} in andere kaders</span>` : ''}</span>
+      <button data-act="formulas">Afgeleide regels</button>
+      <button data-act="transform-json">Transformatie-JSON</button>
+      <span class="hint">Sleep attributen op een begrip. Shift-klik = meerdere attributen tegelijk. Klik een lijn voor de regels heen en terug.</span>
+    </div>
+    <div class="map-wrap" id="mapWrap">
+      <div class="map-panel side-L" id="panelL">${mapPanel(getApp(ui.leftId), 'L')}</div>
+      <div class="map-gutter" id="gutter">${gutter(nodes)}</div>
+      <div class="map-panel side-R" id="panelR">${mapPanel(getApp(ui.rightId), 'R')}</div>
+      <svg class="map-svg" id="mapSvg"></svg>
+      ${transient.selBinding ? groupDetail() : ''}
+    </div>
+    ${!transient.selBinding && transient.focusConcept ? conceptBar() : ''}`;
+}
+/** Begrippen voor de middelste baan, gesorteerd op positie van de gekoppelde attributen (minder kruisende lijnen). */
+function gutterConcepts() {
+  const L = ui.leftId, R = ui.rightId;
+  const pos = new Map();
+  for (const app of [getApp(L), getApp(R)]) {
+    const list = app.entities.flatMap(e => e.attributes);
+    list.forEach((a, i) => pos.set(a.id, (i + .5) / list.length));
+  }
+  const stats = new Map();
+  for (const b of state.bindings) {
+    const inL = b.ref.appId === L, inR = b.ref.appId === R;
+    if ((!inL && !inR) || !inScope(getConcept(b.conceptId))) continue;
+    const s = stats.get(b.conceptId) || { sum: 0, n: 0, l: 0, r: 0 };
+    s.sum += pos.get(b.ref.attributeId) ?? 1; s.n++;
+    if (inL) s.l++;
+    if (inR) s.r++;
+    stats.set(b.conceptId, s);
+  }
+  const ids = new Set([...stats.keys(), ...transient.extra]);
+  if (ui.showAll) state.concepts.forEach(c => ids.add(c.id));
+  return [...ids].map(id => ({ c: getConcept(id), ...(stats.get(id) || { sum: 0, n: 0, l: 0, r: 0 }) }))
+    .filter(x => x.c && inScope(x.c))
+    .sort((a, b) => (a.n ? a.sum / a.n : 2) - (b.n ? b.sum / b.n : 2) || a.c.term.localeCompare(b.c.term));
+}
+function gutter(nodes) {
+  const cards = nodes.map(({ c, l, r }) => `
+    <div class="cnode ${l && r ? '' : 'half'} ${transient.focusConcept === c.id ? 'focus' : ''}" data-concept="${c.id}"
+      title="${esc(fwName(c))}: ${esc(c.definition || c.term)}${l && r ? '' : '\n(nog niet aan beide kanten gekoppeld)'}">
+      <span class="dot" style="background:${conceptColor(c.id)}"></span>
+      <span class="term">${esc(c.term)}${ui.frameworkId === ALL ? `<span class="fw-tag">${esc(fwName(c))}</span>` : ''}</span><small>${l}·${r}</small>
+    </div>`).join('');
+  const fwId = ui.frameworkId === ALL ? ALL : activeFramework().id;
+  return `<div class="gutter-head">
+      <select data-f="map-framework" title="Begrippenkader">${frameworkOptions(fwId, true)}</select>
+      <input data-f="gutter-add" list="gutterList" placeholder="+ begrip in ${esc(activeFramework().name)} (Enter)" autocomplete="off" style="margin-top:6px">
+      <datalist id="gutterList">${conceptsIn(activeFramework().id).map(c => `<option value="${esc(c.term)}">`).join('')}</datalist>
+      <label class="small"><input type="checkbox" data-f="show-all" ${ui.showAll ? 'checked' : ''}> toon alle begrippen</label>
+      <div class="legend">
+        <span><svg width="26" height="6"><line x1="0" y1="3" x2="26" y2="3" stroke="var(--line)" stroke-width="2"/></svg>1-op-1</span>
+        <span><svg width="26" height="6"><line x1="0" y1="3" x2="26" y2="3" stroke="var(--line)" stroke-width="2" stroke-dasharray="7 3"/></svg>met regel</span>
+        <span><svg width="26" height="6"><line x1="0" y1="3" x2="26" y2="3" stroke="var(--warn)" stroke-width="2" stroke-dasharray="2 3"/></svg>regel nodig</span>
+      </div>
+    </div>
+    ${cards || '<p class="hint">Sleep een attribuut hierheen om het aan een (nieuw) begrip te koppelen.</p>'}`;
+}
+function mapPanel(app, side) {
+  const pend = new Set(transient.pending?.side === side ? transient.pending.refs.map(r => r.attributeId) : []);
+  const ents = app.entities.map(e => `
+    <div class="ent">
+      <div class="ent-h"><span>${esc(e.name)}</span><span class="muted">${e.attributes.length}</span></div>
+      ${e.attributes.map(a => {
+        const bs = bindingsForAttr(a.id);
+        const fx = writeRule(a.id).type !== 'identity' || bs.some(b => readRule(b.ref.appId, b.conceptId).type !== 'identity');
+        const issue = bs.some(b => bindingIssues(b).length);
+        return `<div class="attr ${bs.length ? 'bound' : ''} ${pend.has(a.id) ? 'pending' : ''}" data-side="${side}" data-app="${app.id}" data-ent="${e.id}" data-attr="${a.id}">
+          <span class="name">${esc(a.name)}${a.required ? ' <span class="muted">*</span>' : ''}</span>
+          ${issue ? '<span class="fx issue" title="Regel nog niet eenduidig">!</span>' : fx ? '<span class="fx" title="Heeft een lees- of schrijfregel">ƒ</span>' : ''}
+          <span class="type">${esc(a.type)}</span>
+        </div>`;
+      }).join('')}
+    </div>`).join('');
+  return `<p class="panel-title">${esc(app.name)}</p>${ents || '<p class="muted">Geen entiteiten.</p>'}`;
+}
+
+/** Regel-editor voor één regel. rk = "read|appId|conceptId" of "write|attrId". */
+function ruleEditor(rk, lhs, rule, inputNames, title) {
+  const ph = {
+    identity: '', template: inputNames.map(n => `{${n}}`).join(' '), regex: '^(\\S+)',
+    expression: inputNames.length > 1 ? `concat(${inputNames.map(n => `{${n}}`).join(", ' ', ")})` : `split({${inputNames[0]}}, ' ')[0]`,
+  }[rule.type];
+  return `<div class="rule-row" title="${esc(title || '')}">
+      <span class="lhs">${lhs} =</span>
+      <select data-f="rule-type" data-rk="${rk}">${Object.entries(RULE_TYPES).map(([k, v]) => `<option value="${k}" ${k === rule.type ? 'selected' : ''}>${v}</option>`).join('')}</select>
+      <input class="mono" data-f="rule-expr" data-rk="${rk}" value="${esc(rule.expr)}" placeholder="${esc(ph)}" ${rule.type === 'identity' ? `disabled value="" placeholder="{${esc(inputNames[0])}}"` : ''}>
+    </div>
+    <p class="rule-sub">${rule.type === 'regex' && inputNames.length > 1
+      ? `toepassen op <select data-f="rule-source" data-rk="${rk}">${inputNames.map(n => `<option ${n === rule.source ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select> · `
+      : ''}uit: ${inputNames.map(n => `<span class="mono">{${esc(n)}}</span>`).join(' ')}</p>`;
+}
+function groupDetail() {
+  const b = getBinding(transient.selBinding);
+  if (!b || !resolve(b.ref)) return '';
+  const g = groupOf(b), app = getApp(g.appId);
+  const attrName = id => getAttr(id)?.name;
+  const reads = g.conceptIds.map(c => {
+    const as = attrsFor(g.appId, c);
+    return `<div>${ruleEditor(`read|${g.appId}|${c}`, `<span class="dot" style="background:${conceptColor(c)}"></span> ${esc(termOf(c))}`,
+      readRule(g.appId, c), as.map(x => attrName(x.ref.attributeId)))}</div>`;
+  }).join('');
+  const writes = g.attrIds.map(a => ruleEditor(`write|${a}`, esc(attrName(a)), writeRule(a), bindingsForAttr(a).map(x => termOf(x.conceptId)))).join('');
+  const lines = g.bindings.map(x => `<span class="chip"><span class="dot" style="background:${conceptColor(x.conceptId)}"></span>
+    <span class="mono">${esc(attrName(x.ref.attributeId))}</span> — ${esc(termOf(x.conceptId))}
+    <button class="icon" data-act="bind-del" data-bind="${x.id}" title="Lijn verwijderen">✕</button></span>`).join('');
+  const issues = [...new Set(g.bindings.flatMap(bindingIssues))];
+  // 1-op-1 is zijn eigen inverse; een transformatie in maar één richting maakt heen en terug niet omkeerbaar.
+  if (g.attrIds.length === 1 && g.conceptIds.length === 1) {
+    const r = readRule(g.appId, g.conceptIds[0]).type === 'identity', w = writeRule(g.attrIds[0]).type === 'identity';
+    if (r !== w) issues.push(`Let op: ${r ? 'lezen' : 'schrijven'} is 1-op-1, ${r ? 'schrijven' : 'lezen'} niet — heen en terug geeft dan niet dezelfde waarde. Bewust (bijv. normaliseren)? Anders beide kanten 1-op-1 of beide een regel.`);
+  }
+  // Het paneel ligt over de kolom van de applicatie waar de koppelgroep bij hoort.
+  const side = transient.selSide || (g.appId === ui.leftId ? 'L' : 'R');
+  return `<div class="detail side-overlay ${side}">
+    <div class="g-head">
+      <b>${esc(app.name)}</b><span class="muted small">· regels heen en terug</span>
+      <span class="spacer"></span><button data-act="sel-close" title="Sluiten (Esc)">✕ Sluiten</button>
+    </div>
+    <div class="g-lines"><span class="muted small">Lijnen in deze koppelgroep:</span> ${lines}</div>
+    ${issues.length ? `<div class="warn" style="margin-bottom:8px">${issues.map(esc).join('<br>')}</div>` : ''}
+    <div class="g-cols">
+      <div><div class="io-title">Lezen · attributen → begrip</div>${reads}</div>
+      <div><div class="io-title">Schrijven · begrippen → attribuut</div>${writes}</div>
+      <div>
+        <div class="io-title">Test heen en terug</div>
+        ${g.attrIds.map(a => `<div class="test-row"><span class="mono">${esc(attrName(a))}</span>
+          <input data-f="sample" data-attr="${a}" value="${esc(transient.samples[a] ?? '')}" placeholder="voorbeeldwaarde"><span></span></div>`).join('')}
+        <div id="testOut"></div>
+      </div>
+    </div>
+    <p class="muted small" style="margin-top:10px">Functies in expressies: ${Object.keys(FUNCS).join(', ')} · index met <span class="mono">[n]</span> (negatief = van achteren) ·
+      bijv. <span class="mono">split({naam}, ' ', 2)[1]</span></p>
+  </div>`;
+}
+/** Voer lees- en schrijfregels van de groep uit op de voorbeeldwaarden en toon of het heen en terug klopt. */
+function updateGroupTest() {
+  const out = $('#testOut'); if (!out) return;
+  const b = getBinding(transient.selBinding); if (!b) return;
+  const g = groupOf(b);
+  if (!g.attrIds.some(a => transient.samples[a])) { out.innerHTML = '<p class="muted small">Vul voorbeeldwaarden in om de regels te testen.</p>'; return; }
+  const attrName = id => getAttr(id)?.name;
+  const cv = new Map();
+  let html = '<div class="io-title" style="margin-top:10px">→ Begrippen</div>';
+  for (const c of g.conceptIds) {
+    const inputs = attrsFor(g.appId, c).map(x => ({ name: attrName(x.ref.attributeId), value: transient.samples[x.ref.attributeId] ?? '' }));
+    try { const v = evalRule(readRule(g.appId, c), inputs); cv.set(c, v); html += testRow(termOf(c), v); }
+    catch (e) { html += testRow(termOf(c), '', `<span class="warn">${esc(e.message)}</span>`); }
+  }
+  html += '<div class="io-title" style="margin-top:10px">→ Terug naar attributen</div>';
+  for (const a of g.attrIds) {
+    const inputs = bindingsForAttr(a).map(x => ({ name: termOf(x.conceptId), value: cv.get(x.conceptId) ?? '' }));
+    try {
+      const v = evalRule(writeRule(a), inputs), same = v === (transient.samples[a] ?? '');
+      html += testRow(attrName(a), v, same ? '<span class="ok" title="Gelijk aan invoer">✓</span>' : '<span class="bad" title="Wijkt af van invoer">≠</span>');
+    } catch (e) { html += testRow(attrName(a), '', `<span class="warn">${esc(e.message)}</span>`); }
+  }
+  out.innerHTML = html;
+}
+const testRow = (k, v, mark = '') => `<div class="test-row"><span class="mono">${esc(k)}</span><span class="v">${esc(v)}</span>${mark}</div>`;
+
+function conceptBar() {
+  const c = getConcept(transient.focusConcept);
+  if (!c) return '';
+  const usage = conceptUsage(c.id);
+  return `<div class="detail"><div class="g-head">
+    <span class="dot" style="background:${conceptColor(c.id)}"></span> <b>${esc(c.term)}</b>
+    <span class="muted small">${esc(c.definition) || 'Geen definitie.'}</span>
+    <span class="small">· komt voor in: ${[...new Set(usage.map(u => u.app.name))].map(esc).join(', ') || '—'}</span>
+    <span class="spacer"></span><button data-act="concept-goto" data-id="${c.id}">Open in Begrippen</button><button data-act="sel-close">Sluiten</button>
+  </div></div>`;
+}
+
+function attrEl(side, attrId) { return $(`#panel${side} .attr[data-attr="${attrId}"]`); }
+function anchor(el, side, W, P) {
+  const r = el.getBoundingClientRect();
+  let y = r.top + r.height / 2;
+  const off = y < P.top + 4 || y > P.bottom - 4;
+  y = clamp(y, P.top + 4, P.bottom - 4);
+  const x = side === 'L' ? Math.min(r.right, P.right) : Math.max(r.left, P.left);
+  return { x: x - W.left, y: y - W.top, off };
+}
+function curve(a, b) {
+  const dx = Math.max(30, Math.abs(b.x - a.x) / 2);
+  const s = b.x >= a.x ? 1 : -1;
+  return `M${a.x},${a.y} C${a.x + dx * s},${a.y} ${b.x - dx * s},${b.y} ${b.x},${b.y}`;
+}
+function drawLines() {
+  const wrap = $('#mapWrap'), svg = $('#mapSvg');
+  if (!wrap || !svg) return;
+  const W = wrap.getBoundingClientRect();
+  const P = { L: $('#panelL').getBoundingClientRect(), R: $('#panelR').getBoundingClientRect() };
+  const G = $('#gutter').getBoundingClientRect();
+  const headH = $('.gutter-head')?.getBoundingClientRect().height || 0;
+  const nodes = {};
+  for (const n of $$('.cnode')) {
+    const r = n.getBoundingClientRect();
+    const y = r.top + r.height / 2;
+    nodes[n.dataset.concept] = { l: r.left - W.left, r: r.right - W.left, y: clamp(y, G.top + headH, G.bottom - 4) - W.top, off: y < G.top + headH || y > G.bottom };
+  }
+  const sel = transient.selBinding && getBinding(transient.selBinding);
+  const selGroup = new Set(sel ? groupOf(sel).bindings.map(b => b.id) : []);
+  let lines = '', hits = '';
+  for (const side of ['L', 'R']) {
+    for (const b of bindingsOfApp(side === 'L' ? ui.leftId : ui.rightId)) {
+      const el = attrEl(side, b.ref.attributeId), node = nodes[b.conceptId];
+      if (!el || !node) continue;
+      const a = anchor(el, side, W, P[side]);
+      const c = { x: side === 'L' ? node.l : node.r, y: node.y };
+      const d = side === 'L' ? curve(a, c) : curve(c, a);
+      const color = conceptColor(b.conceptId);
+      const rr = readRule(b.ref.appId, b.conceptId), wr = writeRule(b.ref.attributeId);
+      const isRule = rr.type !== 'identity' || wr.type !== 'identity';
+      const issue = bindingIssues(b).length > 0;
+      const hl = transient.hoverAttr === b.ref.attributeId || transient.hoverConcept === b.conceptId || transient.focusConcept === b.conceptId;
+      const cls = ['line', issue ? 'issue' : isRule ? 'rule' : '', a.off || node.off ? 'off' : '', hl ? 'hl' : '', selGroup.has(b.id) ? 'sel' : ''].join(' ');
+      lines += `<path class="${cls}" d="${d}" stroke="${color}"/><circle cx="${a.x}" cy="${a.y}" r="3.5" fill="${color}"/><circle cx="${c.x}" cy="${c.y}" r="3" fill="${color}"/>`;
+      if (isRule || issue) {
+        const lbl = issue ? '!' : [rr.type !== 'identity' ? '→' + RULE_ABBR[rr.type] : '', wr.type !== 'identity' ? '←' + RULE_ABBR[wr.type] : ''].filter(Boolean).join(' ');
+        lines += `<text class="${issue ? 'issue' : ''}" x="${(a.x + c.x) / 2}" y="${(a.y + c.y) / 2 - 4}" text-anchor="middle">${esc(lbl)}</text>`;
+      }
+      const tip = `${termOf(b.conceptId)} · lezen: ${ruleLabel(rr)} · schrijven: ${ruleLabel(wr)}`;
+      hits += `<path class="hit" d="${d}" data-bind="${b.id}" data-side="${side}"><title>${esc(tip)}</title></path>`;
+    }
+  }
+  const dr = transient.drag;
+  if (dr && dr.moved) {
+    for (const ref of dr.refs) {
+      const el = attrEl(dr.side, ref.attributeId); if (!el) continue;
+      const a = anchor(el, dr.side, W, P[dr.side]);
+      const b = { x: dr.x - W.left, y: dr.y - W.top };
+      lines += `<path class="temp" d="${dr.side === 'L' ? curve(a, b) : curve(b, a)}"/>`;
+    }
+  }
+  svg.innerHTML = lines + hits;
+}
+
+function refFromEl(el) { return { appId: el.dataset.app, entityId: el.dataset.ent, attributeId: el.dataset.attr }; }
+/** Selecteer een lijn; `side` bepaalt over welke kolom het regelpaneel komt (standaard: kant van de applicatie). */
+function selectBinding(id, side) {
+  transient.selBinding = id; transient.focusConcept = null;
+  const b = id && getBinding(id);
+  transient.selSide = side || (b ? (b.ref.appId === ui.leftId ? 'L' : 'R') : null);
+}
+
+/** Eén of meer attributen aan een begrip koppelen. */
+function bindMany(refs, conceptId) {
+  transient.pending = null;
+  let first;
+  for (const r of refs) { const b = bind(r, conceptId); first = first || b; }
+  selectBinding(first.id);
+  save(); render();
+}
+/** Attributen links en rechts via één begrip koppelen. */
+async function bindPair(lRefs, rRefs) {
+  transient.pending = null;
+  const all = [...lRefs, ...rRefs];
+  const names = refs => refs.map(r => resolve(r)).map(x => `${esc(x.app.name)} · ${esc(x.path)}`).join('<br>');
+  const c = await askConcept({
+    title: 'Via welk begrip?',
+    intro: `<b class="mono">${names(lRefs)}</b><br>↔ <b class="mono">${names(rRefs)}</b>`,
+    attrIds: all.map(r => r.attributeId), fallback: resolve(lRefs[0]).attr.name,
+  });
+  if (!c) return render();
+  bindMany(all, c.id);
+}
+/** Attributen in de lege baan: koppel aan een (nieuw) begrip. */
+async function bindNew(refs) {
+  transient.pending = null;
+  const c = await askConcept({
+    title: 'Koppel aan begrip',
+    intro: refs.map(r => resolve(r)).map(x => `<b class="mono">${esc(x.app.name)} · ${esc(x.path)}</b>`).join('<br>'),
+    attrIds: refs.map(r => r.attributeId), fallback: resolve(refs[0]).attr.name,
+  });
+  if (!c) return render();
+  bindMany(refs, c.id);
+}
+
+/* ---------- Begrippen ---------- */
+function viewConcepts() {
+  const fw = activeFramework();
+  const sorted = conceptsIn(fw.id).sort((a, b) => a.term.localeCompare(b.term));
+  const list = sorted.map(c => {
+    const apps = new Set(conceptUsage(c.id).map(u => u.app.id));
+    return `<li class="${c.id === ui.conceptId ? 'sel' : ''}" data-act="concept-sel" data-id="${c.id}" data-term="${esc(c.term.toLowerCase())}">
+      <span class="dot" style="background:${conceptColor(c.id)}"></span> ${esc(c.term)}<small>${apps.size} applicatie${apps.size === 1 ? '' : 's'}</small></li>`;
+  }).join('');
+  const c = getConcept(ui.conceptId);
+  return `<div class="split">
+    <aside class="sidebar">
+      <label style="margin:0">Begrippenkader
+        <select data-f="framework-sel">${frameworkOptions(fw.id, false)}</select></label>
+      <div class="row">
+        <button class="ghost" data-act="framework-new">+ Nieuw kader</button>
+        ${c ? '<span style="flex:1"></span><button class="ghost" data-act="concept-overview">Kader-overzicht</button>' : ''}
+      </div>
+      <hr style="border:none;border-top:1px solid var(--border);width:100%;margin:2px 0">
+      <button class="primary" data-act="concept-new">+ Nieuw begrip</button>
+      <button data-act="concept-fill" title="Vult lege definities en ontbrekende wetsverwijzingen in dit kader aan uit een bibliotheek met veelvoorkomende begrippen">Voorbeelddefinities aanvullen</button>
+      <input type="search" data-f="concept-search" placeholder="Zoek in ${esc(fw.name)}…">
+      <ul class="list">${list || '<li class="muted small" style="cursor:default">Nog geen begrippen in dit kader.</li>'}</ul>
+    </aside>
+    <section class="content">${c ? conceptDetail(c) : frameworkDetail(fw, sorted)}</section>
+  </div>`;
+}
+function frameworkDetail(fw, sorted) {
+  return `<div class="section">
+    <div class="row"><input class="title-input" data-f="fw-name" data-fw="${fw.id}" value="${esc(fw.name)}" placeholder="Naam begrippenkader">
+      <button class="danger" data-act="framework-del" data-id="${fw.id}">Verwijder kader</button></div>
+    <label>Omschrijving / domein <textarea data-f="fw-desc" data-fw="${fw.id}" rows="2" placeholder="Bijv. personen en adressen volgens de BRP">${esc(fw.description)}</textarea></label>
+    <label>URI of bron van het kader <input data-f="fw-uri" data-fw="${fw.id}" value="${esc(fw.uri)}" placeholder="https://…"></label>
+  </div>
+  ${conceptMatrix(sorted)}`;
+}
+function conceptDetail(c) {
+  const usage = conceptUsage(c.id);
+  const apps = [...new Set(usage.map(u => u.app.id))];
+  return `<div class="section">
+    <div class="row"><input class="title-input" data-f="concept-term" data-concept="${c.id}" value="${esc(c.term)}">
+      <button class="danger" data-act="concept-del" data-id="${c.id}">Verwijder</button></div>
+    <label>Begrippenkader <select data-f="concept-framework" data-concept="${c.id}">${frameworkOptions(c.frameworkId, false)}</select></label>
+    <label>URI in het begrippenkader <input data-f="concept-uri" data-concept="${c.id}" value="${esc(c.uri)}" placeholder="https://…"></label>
+    <label>Definitie <textarea data-f="concept-def" data-concept="${c.id}" rows="3">${esc(c.definition)}</textarea></label>
+    <h3>Wettelijke grondslag &amp; bronnen</h3>
+    ${(c.sources || []).map((s, i) => `<div class="src-row">
+        <input data-f="src-label" data-concept="${c.id}" data-i="${i}" value="${esc(s.label)}" placeholder="Omschrijving, bijv. Wet BRP, art. 2.7">
+        <input data-f="src-url" data-concept="${c.id}" data-i="${i}" value="${esc(s.url)}" placeholder="https://wetten.overheid.nl/…">
+        ${s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener" title="Openen">↗</a>` : '<span></span>'}
+        <button class="icon" data-act="src-del" data-concept="${c.id}" data-i="${i}" title="Verwijderen">✕</button>
+        ${s.note ? `<span class="warn src-note">${esc(s.note)} <button class="ghost small" data-act="src-ok" data-concept="${c.id}" data-i="${i}">gecontroleerd</button></span>` : ''}
+      </div>`).join('') || '<p class="muted small">Nog geen verwijzingen.</p>'}
+    <div class="row" style="margin-top:6px">
+      <button data-act="src-law" data-concept="${c.id}">+ Wetsartikel (wetten.overheid.nl)</button>
+      <button class="ghost" data-act="src-add" data-concept="${c.id}">+ Andere bron</button>
+      ${libraryEntry(c.term) ? `<button class="ghost" data-act="concept-fill-one" data-id="${c.id}">Voorbeeld uit bibliotheek</button>` : ''}
+    </div>
+    <h3>Komt voor in ${apps.length} applicatie${apps.length === 1 ? '' : 's'}</h3>
+    ${apps.length ? `<table class="matrix"><thead><tr><th>Applicatie</th><th>Lezen (→ begrip)</th><th>Attribuut</th><th>Schrijven (begrip → attribuut)</th></tr></thead><tbody>
+      ${apps.map(appId => {
+        const items = usage.filter(u => u.app.id === appId);
+        return items.map((u, i) => `<tr class="click" data-act="bind-goto" data-bind="${u.b.id}">
+          ${i === 0 ? `<td rowspan="${items.length}">${esc(u.app.name)}</td><td rowspan="${items.length}" class="c">${esc(readFormula(appId, c.id))}</td>` : ''}
+          <td class="c">${esc(u.path)} <span class="muted">${esc(u.attr.type)}</span></td>
+          <td class="c">${esc(ruleLabel(writeRule(u.attr.id)))}</td></tr>`).join('');
+      }).join('')}
+      </tbody></table>` : '<p class="muted">Nog aan geen enkel attribuut gekoppeld.</p>'}
+  </div>`;
+}
+function conceptMatrix(sorted) {
+  if (!sorted.length) return `<div class="empty" style="margin-top:20px"><h2>Dit begrippenkader is nog leeg</h2>
+    <p>Begrippen ontstaan wanneer je in <b>Mappen</b> attributen koppelt (met dit kader gekozen), of maak ze hier aan.</p></div>`;
+  const apps = state.applications;
+  const rows = sorted.map(c => `<tr class="click" data-act="concept-sel" data-id="${c.id}"><td><span class="dot" style="background:${conceptColor(c.id)}"></span> ${esc(c.term)}
+      ${c.sources?.length ? `<span class="muted" title="${esc(c.sources.map(s => s.label).join('\n'))}">⚖</span>` : ''}
+      ${c.definition ? '' : '<span class="warn" title="Nog geen definitie">·</span>'}</td>
+      ${apps.map(a => `<td class="c">${esc(readFormula(a.id, c.id) || '')}</td>`).join('')}</tr>`).join('');
+  return `<div class="section" style="max-width:none">
+    <h2>Begrippen × applicaties</h2>
+    <p class="muted">Per begrip: uit welk(e) attribu(u)t(en) van elke applicatie het volgt.</p>
+    <table class="matrix"><thead><tr><th>Begrip</th>${apps.map(a => `<th>${esc(a.name)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>
+  </div>`;
+}
+
+/* ---------- Export ---------- */
+function viewExport() {
+  const apps = state.applications;
+  if (!getApp(ui.exportL)) ui.exportL = ui.leftId || apps[0]?.id;
+  if (!getApp(ui.exportR)) ui.exportR = ui.rightId || apps[1]?.id || apps[0]?.id;
+  if (!getApp(ui.exportApp)) ui.exportApp = ui.appId || apps[0]?.id;
+  const opts = sel => apps.map(a => `<option value="${a.id}" ${a.id === sel ? 'selected' : ''}>${esc(a.name)}</option>`).join('');
+  const tj = apps.length ? JSON.stringify(transformJson(ui.exportL, ui.exportR), null, 2) : '';
+  const bj = apps.length ? JSON.stringify(appBindingJson(ui.exportApp), null, 2) : '';
+  const cj = JSON.stringify(conceptIndexJson(), null, 2);
+  return `<section class="content"><div class="section">
+    <h2>Werkruimte</h2>
+    <p class="muted">Alles (applicaties, datamodellen, begrippen en regels) staat in de browser opgeslagen. Exporteer om te bewaren of te delen.</p>
+    <div class="row">
+      <button class="primary" data-act="ws-export">Download werkruimte</button>
+      <button data-act="ws-import">Importeer werkruimte…</button>
+      <button class="danger" data-act="ws-reset">Alles wissen</button>
+    </div>
+  </div>
+  ${apps.length ? `<div class="section">
+    <h2>Transformatie A → B</h2>
+    <p class="muted">Afgeleid via gedeelde begrippen: leesregels van de bron, schrijfregels van het doel. Basis voor het genereren van transformatie-API's.
+      <span class="mono">missing</span> toont begrippen die het doel nodig heeft maar de bron niet levert.</p>
+    <div class="row" style="margin-bottom:10px">
+      <select data-f="exp-left" style="width:220px">${opts(ui.exportL)}</select> →
+      <select data-f="exp-right" style="width:220px">${opts(ui.exportR)}</select>
+      <button data-act="dl" data-what="transform">Download</button><button data-act="copy" data-src="tj">Kopieer</button>
+    </div>
+    <pre class="json" id="tj">${esc(tj)}</pre>
+  </div>
+  <div class="section">
+    <h2>Begrippenbinding per applicatie</h2>
+    <p class="muted">Hoe één applicatie aan het begrippenkader hangt. Elke applicatie hoeft maar één keer gekoppeld te worden.</p>
+    <div class="row" style="margin-bottom:10px">
+      <select data-f="exp-app" style="width:220px">${opts(ui.exportApp)}</select>
+      <button data-act="dl" data-what="binding">Download</button><button data-act="copy" data-src="bj">Kopieer</button>
+    </div>
+    <pre class="json" id="bj">${esc(bj)}</pre>
+  </div>` : ''}
+  <div class="section">
+    <h2>Begrippenindex</h2>
+    <p class="muted">Omgekeerde richting: per begrip in welke applicaties en attributen het voorkomt.</p>
+    <div class="row" style="margin-bottom:10px"><button data-act="dl" data-what="concepts">Download</button><button data-act="copy" data-src="cj">Kopieer</button></div>
+    <pre class="json" id="cj">${esc(cj)}</pre>
+  </div></section>`;
+}
+
+/* =========================================================================
+ * Events
+ * ========================================================================= */
+$('#nav').addEventListener('click', e => {
+  const b = e.target.closest('button[data-view]'); if (!b) return;
+  ui.view = b.dataset.view; transient.pending = null; save(); render();
+});
+
+document.addEventListener('click', async e => {
+  const t = e.target.closest('[data-act]'); if (!t) return;
+  const app = getApp(ui.appId);
+  const d = t.dataset;
+  switch (d.act) {
+    case 'demo': loadDemo(); break;
+    case 'app-sel': ui.appId = d.id; break;
+    case 'app-tab': ui.appTab = d.tab; break;
+    case 'schema-dl': download(`${slug(app.name)}.schema.json`, appSchema(app, ui.schemaConcepts !== false)); return;
+    case 'app-new': {
+      const r = await modal({ title: 'Nieuwe applicatie', ok: 'Aanmaken', body: `
+        <label>Naam <input name="name" required autofocus></label>
+        <label>Omschrijving <textarea name="description" rows="2"></textarea></label>` });
+      if (!r) return;
+      const a = { id: uid(), name: r.name.trim(), description: r.description, entities: [] };
+      state.applications.push(a); ui.appId = a.id;
+      break;
+    }
+    case 'app-del':
+      if (!confirm(`Applicatie "${app.name}" en al haar koppelingen verwijderen?`)) return;
+      deleteApp(app.id); ui.appId = null; break;
+    case 'ent-add': {
+      const ent = { id: uid(), name: 'NieuweEntiteit', attributes: [] };
+      app.entities.push(ent); save(); render();
+      const inp = $(`input[data-f="ent-name"][data-ent="${ent.id}"]`); inp.focus(); inp.select();
+      return;
+    }
+    case 'ent-del': {
+      const ent = app.entities.find(x => x.id === d.ent);
+      if (!confirm(`Entiteit "${ent.name}" verwijderen (incl. koppelingen)?`)) return;
+      deleteEntity(app.id, d.ent); break;
+    }
+    case 'attr-add': addAttr(app, d.ent); return;
+    case 'attr-del': {
+      const n = bindingsForAttr(d.attr).length;
+      if (n && !confirm(`Dit attribuut is aan ${n} begrip(pen) gekoppeld. Toch verwijderen?`)) return;
+      deleteAttr(app.id, d.ent, d.attr); break;
+    }
+    case 'model-import': {
+      const r = await modal({ title: `Model importeren in ${app.name}`, ok: 'Importeren', body: `
+        <p class="muted small">Plak een JSON Schema / OpenAPI-components, een voorbeeld-payload, of het eigen formaat
+        <span class="mono">{"entities":[{"name":"…","attributes":[{"name":"…","type":"string"}]}]}</span>. Bestaande entiteiten/attributen met dezelfde naam worden overgeslagen.</p>
+        <textarea class="big" name="json" required></textarea>` });
+      if (!r) return;
+      try { mergeModel(app, inferModel(JSON.parse(r.json), app.name)); }
+      catch (err) { alert('Kon JSON niet lezen: ' + err.message); return; }
+      break;
+    }
+    case 'map-swap': [ui.leftId, ui.rightId] = [ui.rightId, ui.leftId]; break;
+    case 'sel-close': selectBinding(null); break;
+    case 'bind-del': {
+      const b = getBinding(d.bind);
+      const rest = b && groupOf(b).bindings.find(x => x.id !== b.id);
+      removeBindings(x => x.id === d.bind);
+      selectBinding(rest && getBinding(rest.id) ? rest.id : null);
+      break;
+    }
+    case 'bind-goto': {
+      const b = getBinding(d.bind);
+      if (b.ref.appId !== ui.leftId && b.ref.appId !== ui.rightId) ui.leftId = b.ref.appId;
+      selectBinding(b.id); ui.view = 'map';
+      break;
+    }
+    case 'formulas': {
+      const block = (from, to) => {
+        const fs = deriveFormulas(from, to);
+        return `<h3>${esc(getApp(from).name)} → ${esc(getApp(to).name)}</h3>` + (fs.length
+          ? `<pre class="json">${fs.map(f => (f.missing.length ? '⚠ ' : '') + esc(f.formula)).join('\n')}</pre>`
+          : '<p class="muted">Geen gekoppelde attributen.</p>');
+      };
+      await modal({
+        title: 'Afgeleide regels (beide richtingen)', ok: 'Sluiten',
+        body: `<p class="muted small">Schrijfregel van het doel, gevuld met de leesregels van de bron via de gedeelde begrippen.
+          <span class="mono">?Begrip</span> = begrip dat de bron niet levert.</p>${block(ui.leftId, ui.rightId)}${block(ui.rightId, ui.leftId)}`,
+      });
+      return;
+    }
+    case 'transform-json': {
+      const json = JSON.stringify(transformJson(ui.leftId, ui.rightId), null, 2);
+      await modal({ title: `Transformatie ${getApp(ui.leftId).name} → ${getApp(ui.rightId).name}`, ok: 'Sluiten', body: `<pre class="json">${esc(json)}</pre>` });
+      return;
+    }
+    case 'concept-sel': ui.conceptId = d.id; break;
+    case 'concept-goto': ui.conceptId = d.id; ui.frameworkId = getConcept(d.id).frameworkId; ui.view = 'concepts'; break;
+    case 'concept-overview': ui.conceptId = null; break;
+    case 'framework-new': {
+      const r = await modal({ title: 'Nieuw begrippenkader', ok: 'Aanmaken', body: `
+        <label>Naam <input name="name" required placeholder="bijv. Personen (BRP), Handelsregister, Belastingen"></label>
+        <label>Omschrijving / domein <textarea name="description" rows="2"></textarea></label>
+        <label>URI of bron <input name="uri" placeholder="https://…"></label>` });
+      if (!r) return;
+      const f = newFramework(r.name.trim(), r.description, r.uri);
+      state.frameworks.push(f); ui.frameworkId = f.id; ui.conceptId = null;
+      break;
+    }
+    case 'framework-del': {
+      const f = getFramework(d.id), cs = conceptsIn(f.id);
+      const n = state.bindings.filter(b => cs.some(c => c.id === b.conceptId)).length;
+      if (!confirm(`Begrippenkader "${f.name}" verwijderen?${cs.length ? `\n${cs.length} begrip(pen) en ${n} koppeling(en) worden ook verwijderd.` : ''}`)) return;
+      const ids = new Set(cs.map(c => c.id));
+      removeBindings(b => ids.has(b.conceptId));
+      state.concepts = state.concepts.filter(c => !ids.has(c.id));
+      state.frameworks = state.frameworks.filter(x => x.id !== f.id);
+      ui.frameworkId = state.frameworks[0]?.id || null; ui.conceptId = null;
+      break;
+    }
+    case 'concept-fill': {
+      const [n, missing] = fillFromLibrary(conceptsIn(activeFramework().id));
+      alert(`${n} begrip(pen) aangevuld met een voorbeelddefinitie en/of wetsverwijzing (gemarkeerd als "voorbeeld — controleren").`
+        + (missing.length ? `\n\nGeen voorbeeld gevonden voor: ${missing.join(', ')}.` : ''));
+      break;
+    }
+    case 'concept-fill-one': fillFromLibrary([getConcept(d.id)]); break;
+    case 'src-add': getConcept(d.concept).sources.push({ label: '', url: '' }); break;
+    case 'src-del': getConcept(d.concept).sources.splice(+d.i, 1); break;
+    case 'src-ok': delete getConcept(d.concept).sources[+d.i].note; break;
+    case 'src-law': {
+      const r = await modal({ title: 'Verwijzing naar wetsartikel', ok: 'Toevoegen', body: `
+        <label>Wet
+          <select name="law">${Object.entries(LAWS).map(([k, [bwb, name]]) => `<option value="${k}">${esc(name)} (${bwb})</option>`).join('')}
+            <option value="__other">Andere wet (BWB-id invullen)…</option></select></label>
+        <label>BWB-id <span class="muted">(alleen bij een andere wet, te vinden in de URL op wetten.overheid.nl)</span>
+          <input name="bwb" placeholder="BWBR…"></label>
+        <label>Naam <span class="muted">(alleen bij een andere wet)</span><input name="name"></label>
+        <label>Artikel <span class="muted">(optioneel)</span><input name="art" placeholder="bijv. 2.7"></label>` });
+      if (!r) return;
+      const [bwb, name] = r.law === '__other' ? [r.bwb.trim(), r.name.trim() || r.bwb.trim()] : LAWS[r.law];
+      if (!/^BWB[RV]\d{7}$/.test(bwb)) { alert('Ongeldig BWB-id (verwacht bijv. BWBR0033715).'); return; }
+      const art = r.art.trim();
+      getConcept(d.concept).sources.push({ label: art ? `${name}, art. ${art}` : name, url: lawUrl(bwb, art) });
+      break;
+    }
+    case 'concept-new': {
+      const r = await modal({ title: 'Nieuw begrip', ok: 'Toevoegen', body: `
+        <label>Term <input name="term" required></label>
+        <label>URI <input name="uri" placeholder="https://…"></label>
+        <label>Definitie <textarea name="definition" rows="3"></textarea></label>` });
+      if (!r) return;
+      if (conceptByTerm(r.term)) { ui.conceptId = conceptByTerm(r.term).id; break; }
+      const c = newConcept(r.term, r.definition); c.uri = r.uri; ui.conceptId = c.id;
+      break;
+    }
+    case 'concept-del': {
+      const n = state.bindings.filter(b => b.conceptId === d.id).length;
+      if (!confirm(`Begrip verwijderen?${n ? ` ${n} koppeling(en) aan attributen worden ook verwijderd.` : ''}`)) return;
+      removeBindings(b => b.conceptId === d.id);
+      state.concepts = state.concepts.filter(c => c.id !== d.id); ui.conceptId = null;
+      transient.extra.delete(d.id);
+      break;
+    }
+    case 'ws-export': download(`werkruimte-${new Date().toISOString().slice(0, 10)}.json`, state); return;
+    case 'ws-import': importWorkspace(); return;
+    case 'ws-reset':
+      if (!confirm('Alle applicaties, begrippen en koppelingen wissen? Dit kan niet ongedaan worden.')) return;
+      state = emptyState(); ui = defaultUi(); ui.view = 'export'; break;
+    case 'dl': {
+      if (d.what === 'transform') download(`transformatie-${slug(getApp(ui.exportL)?.name)}-${slug(getApp(ui.exportR)?.name)}.json`, transformJson(ui.exportL, ui.exportR));
+      if (d.what === 'binding') download(`binding-${slug(getApp(ui.exportApp)?.name)}.json`, appBindingJson(ui.exportApp));
+      if (d.what === 'concepts') download('begrippenindex.json', conceptIndexJson());
+      return;
+    }
+    case 'copy': navigator.clipboard?.writeText($('#' + d.src).textContent); t.textContent = 'Gekopieerd'; return;
+    default: return;
+  }
+  save(); render();
+});
+
+function addAttr(app, entId) {
+  const ent = app.entities.find(x => x.id === entId);
+  const a = { id: uid(), name: '', type: 'string', required: false, description: '' };
+  ent.attributes.push(a); save(); render();
+  $(`input[data-f="attr-name"][data-attr="${a.id}"]`)?.focus();
+}
+
+/* Regel lezen/schrijven via sleutel "read|appId|conceptId" of "write|attrId". */
+function ruleAt(rk) { const [k, a, b] = rk.split('|'); return k === 'read' ? readRule(a, b) : writeRule(a); }
+function setRuleAt(rk, patch) {
+  const [k, a, b] = rk.split('|');
+  const r = { ...ruleAt(rk), ...patch };
+  if (k === 'read') state.readRules[rkey(a, b)] = r; else state.writeRules[a] = r;
+}
+
+// Bewaar de oude naam, zodat placeholders mee hernoemd kunnen worden.
+document.addEventListener('focusin', e => {
+  if (e.target.dataset?.f === 'attr-name' || e.target.dataset?.f === 'concept-term') transient.oldName = e.target.value;
+});
+
+// Velden: muteer state zonder volledige re-render (focus blijft behouden)
+document.addEventListener('input', e => {
+  const t = e.target, d = t.dataset, app = getApp(ui.appId);
+  const ent = d.ent && app?.entities.find(x => x.id === d.ent);
+  const attr = ent && d.attr && ent.attributes.find(x => x.id === d.attr);
+  switch (d.f) {
+    case 'app-name': app.name = t.value; { const li = $(`.list li[data-id="${app.id}"]`); if (li) li.firstChild.textContent = t.value; } break;
+    case 'app-desc': app.description = t.value; break;
+    case 'ent-name': ent.name = t.value; break;
+    case 'attr-name': attr.name = t.value; break;
+    case 'attr-desc': attr.description = t.value; break;
+    case 'concept-uri': getConcept(d.concept).uri = t.value; break;
+    case 'concept-def': getConcept(d.concept).definition = t.value; break;
+    case 'fw-name': getFramework(d.fw).name = t.value; break;
+    case 'fw-desc': getFramework(d.fw).description = t.value; break;
+    case 'fw-uri': getFramework(d.fw).uri = t.value; break;
+    case 'src-label': getConcept(d.concept).sources[+d.i].label = t.value; break;
+    case 'src-url': getConcept(d.concept).sources[+d.i].url = t.value; break;
+    case 'rule-expr': setRuleAt(d.rk, { expr: t.value }); updateGroupTest(); break;
+    case 'sample': transient.samples[d.attr] = t.value; updateGroupTest(); return;
+    case 'concept-search': {
+      const q = t.value.trim().toLowerCase();
+      $$('.list li[data-term]').forEach(li => li.style.display = li.dataset.term.includes(q) ? '' : 'none');
+      return;
+    }
+    default: return;
+  }
+  save();
+});
+
+document.addEventListener('change', async e => {
+  const t = e.target, d = t.dataset, app = getApp(ui.appId);
+  const ent = d.ent && app?.entities.find(x => x.id === d.ent);
+  const attr = ent && d.attr && ent.attributes.find(x => x.id === d.attr);
+  switch (d.f) {
+    case 'attr-name':
+      if (transient.oldName && transient.oldName !== t.value) renameAttrRefs(app.id, transient.oldName, t.value);
+      transient.oldName = t.value;
+      break;
+    case 'attr-type': attr.type = t.value; break;
+    case 'attr-req': attr.required = t.checked; break;
+    case 'concept-term': {
+      const c = getConcept(d.concept), other = conceptByTerm(t.value, c.frameworkId);
+      if (!t.value.trim()) { t.value = c.term; return; }
+      if (other && other.id !== c.id) {
+        if (!confirm(`Er bestaat al een begrip "${other.term}". Samenvoegen?`)) { t.value = c.term; return; }
+        mergeConcept(c.id, other.id); ui.conceptId = other.id;
+      } else { renameConceptRefs(c.term, t.value.trim()); c.term = t.value.trim(); }
+      break;
+    }
+    case 'map-left': ui.leftId = t.value; selectBinding(null); break;
+    case 'map-right': ui.rightId = t.value; selectBinding(null); break;
+    case 'show-all': ui.showAll = t.checked; break;
+    case 'fw-name': break; // naam is al bijgewerkt; re-render ververst de lijsten
+    case 'framework-sel': ui.frameworkId = t.value; ui.conceptId = null; break;
+    case 'map-framework': ui.frameworkId = t.value; transient.focusConcept = null; break;
+    case 'concept-framework': {
+      const c = getConcept(d.concept);
+      if (conceptByTerm(c.term, t.value)) { alert(`Er bestaat in dat kader al een begrip "${c.term}".`); t.value = c.frameworkId; return; }
+      c.frameworkId = t.value; ui.frameworkId = t.value;
+      break;
+    }
+    case 'schema-concepts': ui.schemaConcepts = t.checked; break;
+    case 'exp-left': ui.exportL = t.value; break;
+    case 'exp-right': ui.exportR = t.value; break;
+    case 'exp-app': ui.exportApp = t.value; break;
+    case 'rule-type': setRuleAt(d.rk, { type: t.value }); break;
+    case 'rule-source': setRuleAt(d.rk, { source: t.value }); break;
+    default: return;
+  }
+  save(); render();
+});
+
+document.addEventListener('keydown', e => {
+  const t = e.target;
+  // Enter in een attribuutnaam: direct volgende attribuut toevoegen
+  if (e.key === 'Enter' && t.dataset?.f === 'attr-name') { e.preventDefault(); t.blur(); addAttr(getApp(ui.appId), t.dataset.ent); return; }
+  // Enter in de begrippenbaan: begrip toevoegen (en geselecteerde attributen koppelen)
+  if (e.key === 'Enter' && t.dataset?.f === 'gutter-add') {
+    e.preventDefault();
+    if (!t.value.trim()) return;
+    const c = conceptByTerm(t.value) || newConcept(t.value);
+    transient.extra.add(c.id);
+    if (transient.pending) return bindMany(transient.pending.refs, c.id);
+    transient.focusConcept = c.id; transient.selBinding = null;
+    save(); render();
+    return;
+  }
+  if (ui.view !== 'map' || /INPUT|TEXTAREA|SELECT/.test(t.tagName) || $('#dlg').open) return;
+  if (e.key === 'Escape') { transient.pending = null; selectBinding(null); render(); }
+});
+
+/* ---------- Lijntjes trekken ---------- */
+document.addEventListener('pointerdown', e => {
+  if (ui.view !== 'map' || e.button !== 0) return;
+  const hit = e.target.closest('path.hit');
+  if (hit) { selectBinding(hit.dataset.bind, hit.dataset.side); transient.pending = null; render(); return; }
+  const node = e.target.closest('.cnode');
+  if (node) {
+    if (transient.pending) return bindMany(transient.pending.refs, node.dataset.concept); // klik-klik: attribu(u)t(en), dan begrip
+    transient.focusConcept = transient.focusConcept === node.dataset.concept ? null : node.dataset.concept;
+    transient.selBinding = null;
+    render(); return;
+  }
+  const el = e.target.closest('.attr[data-side]');
+  if (!el) return;
+  e.preventDefault();
+  const side = el.dataset.side, ref = refFromEl(el), p = transient.pending;
+  // Sleep je vanuit een geselecteerd attribuut, dan gaan alle geselecteerde mee.
+  const refs = p && p.side === side && p.refs.some(r => r.attributeId === ref.attributeId) ? p.refs : [ref];
+  transient.drag = { side, ref, refs, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false, multi: e.shiftKey || e.metaKey || e.ctrlKey };
+});
+document.addEventListener('pointermove', e => {
+  if (ui.view !== 'map') return;
+  const dr = transient.drag;
+  if (dr) {
+    dr.x = e.clientX; dr.y = e.clientY;
+    if (Math.hypot(dr.x - dr.sx, dr.y - dr.sy) > 4) dr.moved = true;
+    const under = document.elementFromPoint(e.clientX, e.clientY);
+    const node = under?.closest('.cnode'), gut = !node && under?.closest('#gutter');
+    $$('.droppable').forEach(x => x !== node && x !== gut && x.classList.remove('droppable'));
+    (node || gut)?.classList.add('droppable');
+    drawLines(); return;
+  }
+  const el = e.target.closest?.('.attr[data-side]');
+  const node = e.target.closest?.('.cnode');
+  const a = el ? el.dataset.attr : null, c = node ? node.dataset.concept : null;
+  if (a !== transient.hoverAttr || c !== transient.hoverConcept) { transient.hoverAttr = a; transient.hoverConcept = c; drawLines(); }
+});
+document.addEventListener('pointerup', e => {
+  const dr = transient.drag; if (!dr) return;
+  transient.drag = null;
+  $$('.droppable').forEach(x => x.classList.remove('droppable'));
+  const under = document.elementFromPoint(e.clientX, e.clientY);
+  if (dr.moved) {
+    const node = under?.closest('.cnode');
+    if (node) return bindMany(dr.refs, node.dataset.concept);
+    const target = under?.closest('.attr[data-side]');
+    if (target && target.dataset.side !== dr.side) {
+      const other = [refFromEl(target)];
+      return dr.side === 'L' ? bindPair(dr.refs, other) : bindPair(other, dr.refs);
+    }
+    if (under?.closest('#gutter')) return bindNew(dr.refs);
+    return drawLines();
+  }
+  // Klikken: selecteren (shift/cmd = meerdere), of koppelen met de selectie aan de overkant
+  const p = transient.pending;
+  if (p && p.side !== dr.side) return p.side === 'L' ? bindPair(p.refs, [dr.ref]) : bindPair([dr.ref], p.refs);
+  const has = p && p.refs.some(r => r.attributeId === dr.ref.attributeId);
+  if (dr.multi && p) {
+    p.refs = has ? p.refs.filter(r => r.attributeId !== dr.ref.attributeId) : [...p.refs, dr.ref];
+    if (!p.refs.length) transient.pending = null;
+  } else {
+    transient.pending = has && p.refs.length === 1 ? null : { side: dr.side, refs: [dr.ref] };
+  }
+  render();
+});
+window.addEventListener('resize', () => ui.view === 'map' && drawLines());
+
+/* ---------- Import / demo ---------- */
+function importWorkspace() {
+  const inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = 'application/json,.json';
+  inp.onchange = async () => {
+    try {
+      const data = JSON.parse(await inp.files[0].text());
+      if (!Array.isArray(data.applications)) throw new Error('geen werkruimte-bestand');
+      if (!confirm('Huidige werkruimte vervangen door het geïmporteerde bestand?')) return;
+      state = migrate(data); ui = defaultUi(); ui.view = 'apps';
+      save(); render();
+    } catch (err) { alert('Import mislukt: ' + err.message); }
+  };
+  inp.click();
+}
+function loadDemo() {
+  const mk = (name, description, model) => {
+    const app = { id: uid(), name, description, entities: [] };
+    mergeModel(app, model); state.applications.push(app); return app;
+  };
+  const A = (name, type = 'string', required = false) => ({ name, type, required });
+  const crm = mk('CRM', 'Klantrelatiebeheer', [
+    { name: 'Klant', attributes: [A('klantId', 'identifier', true), A('voornaam'), A('achternaam', 'string', true), A('geboortedatum', 'date'), A('email')] },
+    { name: 'Adres', attributes: [A('straat'), A('huisnummer', 'integer'), A('postcode'), A('woonplaats')] },
+  ]);
+  const fac = mk('Facturatie', 'Facturatie en debiteurenbeheer', [
+    { name: 'Debiteur', attributes: [A('debiteurNummer', 'identifier', true), A('naam', 'string', true), A('geboorteDatum', 'date'), A('emailAdres')] },
+    { name: 'Factuuradres', attributes: [A('adresregel'), A('pc'), A('plaats')] },
+  ]);
+  const ref = (app, ent, attr) => {
+    const e = app.entities.find(x => x.name === ent), a = e.attributes.find(x => x.name === attr);
+    return { appId: app.id, entityId: e.id, attributeId: a.id };
+  };
+  const fw = newFramework('Personen', 'Begrippen rond natuurlijke personen, afgestemd op de basisregistratie personen.', 'https://wetten.overheid.nl/BWBR0033715');
+  state.frameworks.push(fw); ui.frameworkId = fw.id;
+  const voornaam = newConcept('Voornaam', 'Eerste voornaam van een natuurlijk persoon.');
+  const achternaam = newConcept('Achternaam', 'Geslachtsnaam van een natuurlijk persoon, inclusief voorvoegsels.');
+  const geb = newConcept('Geboortedatum', 'Datum waarop een natuurlijk persoon is geboren.');
+  bind(ref(crm, 'Klant', 'voornaam'), voornaam.id);
+  bind(ref(crm, 'Klant', 'achternaam'), achternaam.id);
+  bind(ref(crm, 'Klant', 'geboortedatum'), geb.id);
+  // Facturatie kent één veld 'naam' voor twee begrippen: splitsen bij lezen, samenvoegen bij schrijven.
+  bind(ref(fac, 'Debiteur', 'naam'), voornaam.id);
+  bind(ref(fac, 'Debiteur', 'naam'), achternaam.id);
+  state.readRules[rkey(fac.id, voornaam.id)] = { type: 'expression', expr: "split({naam}, ' ')[0]" };
+  state.readRules[rkey(fac.id, achternaam.id)] = { type: 'expression', expr: "split({naam}, ' ', 2)[1]" };
+  bind(ref(fac, 'Debiteur', 'geboorteDatum'), geb.id);
+  transient.samples[ref(fac, 'Debiteur', 'naam').attributeId] = 'Jan van Dijk';
+  fillFromLibrary([voornaam, achternaam, geb]);
+  ui.appId = crm.id; ui.leftId = crm.id; ui.rightId = fac.id;
+}
+
+render();
+</script>
+</body>
+</html>
